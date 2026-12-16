@@ -108,7 +108,7 @@
 // ************************************************************************************ //
 DATA_SECTION
 
-  !! TheHeader = adstring("## GMACS Version 3.00.02; ** AEP **; Compiled 2026-10-27");
+  !! TheHeader = adstring("## GMACS Version 3.00.03; ** WTS **; Compiled 2026-12-15");
 
  LOCAL_CALCS
   int opt,on;
@@ -2921,7 +2921,6 @@ DATA_SECTION
  LOC_CALCS
   Growth_controls.initialize();
   gmacs_ctl << "# Growth transition" << endl;
-  echoinput << "# Growth transition" << endl;
   gmacs_ctl << "##Type_1: Options for the growth matrix" << endl;
   gmacs_ctl << "#  1: Pre-specified growth transition matrix (requires molt probability)" << endl;
   gmacs_ctl << "#  2: Pre-specified size transition matrix (molt probability is ignored)" << endl;
@@ -2950,6 +2949,7 @@ DATA_SECTION
   gmacs_ctl << "##     5. gamma distribution scale parameter (on arithmetic scale)" << endl;
   gmacs_ctl << "#  Block: Block number for time-varying growth   " << endl;
   gmacs_ctl << "## Type_1 Type_2  Block" << endl;
+  echoinput << "# Growth transition" << endl;
   echoinput << "## Type_1 Type_2  Block" << endl;
   for (int ig=1;ig<=nsex;ig++)  { *(ad_comm::global_datafile) >> Growth_controls(ig); }
   for (int ig=1;ig<=nsex;ig++) { 
@@ -2971,7 +2971,6 @@ DATA_SECTION
   }
   
   gmacs_ctl << "# Molt probability" << endl;
-  echoinput << "# Molt probability" << endl;
   gmacs_ctl << "# Type: Options for the molt probability function" << endl;
   gmacs_ctl << "#  0: Pre-specified" << endl;
   gmacs_ctl << "#  1: Constant at 1" << endl;
@@ -2979,6 +2978,7 @@ DATA_SECTION
   gmacs_ctl << "#  3: Individual" << endl;
   gmacs_ctl << "#  Block: Block number for time-varying growth   " << endl;
   gmacs_ctl << "## Type Block" << endl;
+  echoinput << "# Molt probability" << endl;
   echoinput << "## Type Block" << endl;
   for (int ig=1;ig<=nsex;ig++) 
     { *(ad_comm::global_datafile) >> Growth_controls(nsex+ig,1) >> Growth_controls(nsex+ig,3); }
@@ -2995,12 +2995,14 @@ DATA_SECTION
   if (nmature==2){
     gmacs_ctl << "# Mature probability" << endl;
     gmacs_ctl << "# Type: Options for the mature probability function" << endl;
-    gmacs_ctl << "#  0: Pre-specified" << endl;
-    gmacs_ctl << "#  1: Constant at 1" << endl;
-    gmacs_ctl << "#  2: Logistic" << endl;
-    gmacs_ctl << "#  3: Individual" << endl;
+    gmacs_ctl << "#  0: Pre-specified" << endl;  //--FIXED_PROB_MATURE 
+    gmacs_ctl << "#  1: Constant at 1" << endl;  //--CONSTANT_PROB_MATURE
+    gmacs_ctl << "#  2: Logistic" << endl;       //--LOGISTIC_PROB_MATURE
+    gmacs_ctl << "#  3: Individual (arithmetic scale, post-molt)" << endl;     //--FREE_PROB_MATURE
+    gmacs_ctl << "#  4: Individual (logit scale, post-molt)" << endl;          //--FREE_LGT_PROB_MATURE
     gmacs_ctl << "# Block: Block number for time-varying growth   " << endl;
     gmacs_ctl << "## Type Block" << endl;
+    echoinput << "# Mature probability" << endl;
     echoinput << "## Type Block" << endl;
     for (int ig=1;ig<=nsex;ig++) 
      { *(ad_comm::global_datafile) >> Growth_controls(2*nsex+ig,1)>> Growth_controls(2*nsex+ig,3); }
@@ -3041,7 +3043,8 @@ DATA_SECTION
     if (ig >2*nsex && ig <= 3*nsex) {
       if (bUseCustomMatureProbability2(ig-2*nsex)==LOGISTIC_PROB_MATURE) nparG = 2;
       if (bUseCustomMatureProbability2(ig-2*nsex)==FREE_PROB_MATURE)     nparG = (nclass);
-    }
+      if (bUseCustomMatureProbability2(ig-2*nsex)==FREE_LGT_PROB_MATURE) nparG = (nclass);
+     }
     cout<<"ig = "<<ig<<" nparG = "<<nparG<<endl;
     nparGs(ig) = nparG; 
   } //-ig 
@@ -3153,7 +3156,10 @@ DATA_SECTION
         if (ig>2*nsex && ig <= 3*nsex){
           if (bUseCustomMatureProbability2(h)==LOGISTIC_PROB_MATURE && ipar==1) anystring = "Mature_probability_mu_base_"+sexes(h)+"_period_"+str(iblock);
           if (bUseCustomMatureProbability2(h)==LOGISTIC_PROB_MATURE && ipar==2) anystring = "Mature_probability_CV_base_"+sexes(h)+"_period_"+str(iblock);
-          if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)                anystring = "Mature_probability_base_"+sexes(h)+"_period_"+str(iblock)+"_class_"+str(ipar);
+          if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)                anystring = "Arithmetic-scale_mature_probability_base_"+sexes(h)+"_period_"+str(iblock)+"_class_"+str(ipar);
+          if (bUseCustomMatureProbability2(h)==FREE_LGT_PROB_MATURE)            anystring = "Logit-scale_mature_probability_base_"+sexes(h)+"_period_"+str(iblock)+"_class_"+str(ipar);
+          if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)                anystring = "Arithmetic-scale_mature_probability_base_"+sexes(h)+"_period_"+str(iblock)+"_class_"+str(ipar);
+          if (bUseCustomMatureProbability2(h)==FREE_LGT_PROB_MATURE)            anystring = "Logit-scale_mature_probability_base_"+sexes(h)+"_period_"+str(iblock)+"_class_"+str(ipar);
         }
         cout<<"printing Gpar_control"<<endl;
         gmacs_ctl << "         "; for (int ii=1;ii<=3;ii++) gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Gpar_control(n_Gpar,ii) << " ";
@@ -3245,7 +3251,10 @@ DATA_SECTION
             if ((ig>2*nsex) && (ig <= 3*nsex)){ // probability of maturing
               if (bUseCustomMatureProbability2(h)==LOGISTIC_PROB_MATURE && ipar==1) anystring = "Mature_probability_mu_"+sexes(h);
               if (bUseCustomMatureProbability2(h)==LOGISTIC_PROB_MATURE && ipar==2) anystring = "Mature_probability_CV_"+sexes(h);
-              if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)                anystring = "Mature_probability_"+sexes(h)+"_class_"+str(ipar);
+              if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)                anystring = "Arithmetic-scale_mature_probability_"+sexes(h)+"_class_"+str(ipar);
+              if (bUseCustomMatureProbability2(h)==FREE_LGT_PROB_MATURE)            anystring = "Logit-scale_mature_probability_"+sexes(h)+"_class_"+str(ipar);
+              if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)                anystring = "Arithmetic-scale_mature_probability_"+sexes(h)+"_class_"+str(ipar);
+              if (bUseCustomMatureProbability2(h)==FREE_LGT_PROB_MATURE)            anystring = "Logit-scale_mature_probability_"+sexes(h)+"_class_"+str(ipar);
             }
   
             anystring = anystring+"_block_group_"+str(IgBlock)+"_block_"+str(kpar);
@@ -3260,29 +3269,29 @@ DATA_SECTION
           } //-- kpar
         } //-- blocks 
         
-         if (IgEnvLink !=0) {
+        if (IgEnvLink !=0) {
           if (IgEnvLink != 1 && IgEnvLink != 2 && IgEnvLink != 3) { cout << "Error: Environmental links can only be 1, 2 or 3 - growth line " << ig << " par " << ipar <<endl; exit(1); } 
           if (IgEnvLinkVar <= 0 || IgEnvLinkVar > NenvIndics) { cout << "Error: Environmental variable outside range - growth line " << ig << " par " << ipar << endl; exit(1); } 
           if (IgRWBlock <=0) { cout << "Error: There needs to a block for environment variables - growth line " << ig << " par " << ipar <<  endl; exit(1); }
           echoinput << "Environmental link specifications " << endl;
-          for (int ienv_par=1;ienv_par<=N_env_par(IgEnvLinkVar);ienv_par++)
-           {
+          for (int ienv_par=1;ienv_par<=N_env_par(IgEnvLinkVar);ienv_par++){
             PPnt += 1;
-	    parname1(PPnt) = "G_Env_link_"+sexes(h)+"_env_link"+"_par_"+str(ienv_par);
+            parname1(PPnt) = "G_Env_link_"+sexes(h)+"_env_link"+"_par_"+str(ienv_par);
             GtoIG(n_Gpar+ienv_par,1) = ig;
             GtoIG(n_Gpar+ienv_par,2) = ipar;
             GtoIG(n_Gpar+ienv_par,3) = 0;
             for (int ii=1;ii<=7;ii++) *(ad_comm::global_datafile) >> Gpar_control(n_Gpar+ienv_par,ii); *(ad_comm::global_datafile) >> Gpar_control(n_Gpar+ienv_par,15);
             for (int ii=1;ii<=7;ii++) gmacs_ctl << Gpar_control(n_Gpar+ienv_par,ii) << " ";  gmacs_ctl << Gpar_control(n_Gpar+ienv_par,15) << " # " << parname1(PPnt) << endl;
             for (int ii=1;ii<=7;ii++) echoinput << Gpar_control(n_Gpar+ienv_par,ii) << " ";  echoinput << Gpar_control(n_Gpar+ienv_par,15) << " # " << parname1(PPnt) << endl;
-           } //-- kpar
+          } //-- kpar
           for (int kpar=1;kpar<=blocks(IgRWBlock);kpar++){
-           for (int iyr=blocklimits(IgRWBlock,kpar,1);iyr<=blocklimits(IgRWBlock,kpar,2);iyr++)
-            { GrowPnt((ig-1)*Nyears4+iyr-syr+1,ipar) = iyr*1000000.0+(n_Gpar+1)*10000+IgEnvLink*100+IgEnvLinkVar;
-              GrowPnt((ig-1)*Nyears4+iyr-syr+1,nclass+5+ipar) =n_Gpar2+ipar; }
-  	   }
+           for (int iyr=blocklimits(IgRWBlock,kpar,1);iyr<=blocklimits(IgRWBlock,kpar,2);iyr++){
+              GrowPnt((ig-1)*Nyears4+iyr-syr+1,ipar) = iyr*1000000.0+(n_Gpar+1)*10000+IgEnvLink*100+IgEnvLinkVar;
+              GrowPnt((ig-1)*Nyears4+iyr-syr+1,nclass+5+ipar) =n_Gpar2+ipar; 
+            }
+          } //-- kpar
           n_Gpar += N_env_par(IgEnvLinkVar); 
-         } //--Env link
+        } //--Env link
         
         // Random walk
         if (IgRW !=0){
@@ -3334,34 +3343,31 @@ DATA_SECTION
   nSizeIncVaries.initialize();
   nMoltVaries.initialize();
   nMatureVaries.initialize();
-  for (int ig=1;ig<=3*nsex;ig++)
-   {
+  for (int ig=1;ig<=3*nsex;ig++){
     inew = 1;
     GrowPnt((ig-1)*Nyears4+1,nclass+4) = 1;
     if (ig <=nsex) iYrsIncChanges(ig,syr) = 1;
     if (ig > nsex && ig <=2*nsex) iYrsMoltChanges(ig-nsex,syr) = 1;
     if (ig > 2*nsex && ig <=3*nsex) iYrsMatureChanges(ig-2*nsex,syr) = 1;
-    for (int iyr=syr+1;iyr<=nyrRetro+numPrj;iyr++)
-     {
+    for (int iyr=syr+1;iyr<=nyrRetro+numPrj;iyr++){
       int OK = 1; int Match=-1;
-      for (int iyr2=syr;iyr2<iyr;iyr2++)
-       {
+      for (int iyr2=syr;iyr2<iyr;iyr2++){
         int OK2 = 0;
         for (int ipar=1;ipar<=nclass+1;ipar++)
          if (GrowPnt((ig-1)*Nyears4+iyr-syr+1,ipar)!=GrowPnt((ig-1)*Nyears4+iyr2-syr+1,ipar)) OK2 = 1;
         if (OK2 == 0 && Match < 0) Match = iyr2;
         if (OK2==0) OK = 0; 
-       }
+      }
       if (OK==1) { inew += 1; GrowPnt((ig-1)*Nyears4+iyr-syr+1,nclass+4) = inew; }
       if (OK==0) { GrowPnt((ig-1)*Nyears4+iyr-syr+1,nclass+4) = GrowPnt((ig-1)*Nyears4+Match-syr+1,nclass+4); }
       if (ig <=nsex) iYrsIncChanges(ig,iyr) = GrowPnt((ig-1)*Nyears4+iyr-syr+1,nclass+4);
       if ((ig > nsex)   && (ig <=2*nsex)) iYrsMoltChanges(ig-nsex,iyr)     = GrowPnt((ig-1)*Nyears4+iyr-syr+1,nclass+4);
       if ((ig > 2*nsex) && (ig <=3*nsex)) iYrsMatureChanges(ig-2*nsex,iyr) = GrowPnt((ig-1)*Nyears4+iyr-syr+1,nclass+4);
-     } //--iyr
-     if (ig <=nsex) nSizeIncVaries(ig) = inew;
-     if (ig > nsex && ig <=2*nsex) nMoltVaries(ig-nsex) = inew;
-     if (ig > 2*nsex && ig <=3*nsex) nMatureVaries(ig-2*nsex) = inew;
-   } //-- ig
+    } //--iyr
+    if (ig <=nsex) nSizeIncVaries(ig) = inew;
+    if (ig > nsex && ig <=2*nsex) nMoltVaries(ig-nsex) = inew;
+    if (ig > 2*nsex && ig <=3*nsex) nMatureVaries(ig-2*nsex) = inew;
+  } //-- ig
  END_CALCS
   
   // Set up the specifications for the growth parameters
@@ -3398,8 +3404,7 @@ DATA_SECTION
   int OK; int IgBlock; 
   ivector ipointer(syr,nyrRetro+numPrj+1);
   ivector ipointer2(syr,nyrRetro+numPrj+1);
-  for (int ig=1;ig<=3*nsex;ig++)
-   {
+  for (int ig=1;ig<=3*nsex;ig++){
     cout << ig << endl;
     OK = 0;
     if (nsex==1 && ig==1 && (bUseCustomGrowthMatrix2(ig) == GROWTH_FIXEDGROWTHTRANS || bUseCustomGrowthMatrix2(ig) == GROWTH_FIXEDSIZETRANS)) OK = 1;
@@ -3409,43 +3414,39 @@ DATA_SECTION
     if (nsex==2 && (ig==3 || ig==4) && bUseCustomMoltProbability2(ig-nsex) == FIXED_PROB_MOLT) OK = 1;
     if (nsex==2 && (ig==5 || ig==6) && bUseCustomMatureProbability2(ig-2*nsex) == FIXED_PROB_MATURE) OK = 1;
     cout << "Special " << ig << " " << OK << endl;
-    if (OK==1)
-     {
+    if (OK==1){
       IgBlock = G_block(ig); inew = 1;
       for (int iyr=syr;iyr<=nyrRetro+numPrj+1;iyr++) ipointer(iyr) = 1;
       if (IgBlock > 0)
-       for (int kpar=1;kpar<=blocks(IgBlock);kpar++)
-        for (int iyr=blocklimits(IgBlock,kpar,1);iyr<=blocklimits(IgBlock,kpar,2);iyr++)
-         ipointer(iyr) = kpar+1;
+        for (int kpar=1;kpar<=blocks(IgBlock);kpar++)
+          for (int iyr=blocklimits(IgBlock,kpar,1);iyr<=blocklimits(IgBlock,kpar,2);iyr++)
+            ipointer(iyr) = kpar+1;
       ipointer2(syr) = 1;
-      for (int iyr=syr+1;iyr<=nyrRetro+numPrj+1;iyr++)
-       {
+      for (int iyr=syr+1;iyr<=nyrRetro+numPrj+1;iyr++){
         int OK2 = 1; int Match=-1;
-        for (int iyr2=syr;iyr2<iyr;iyr2++)
-         {
+        for (int iyr2=syr;iyr2<iyr;iyr2++){
           int OK3 = 0;
           if (ipointer(iyr)!=ipointer(iyr2)) OK3 = 1;
           if (OK3==0 && Match < 0) Match = iyr2;
           if (OK3==0) OK2 = 0; 
-         }
+        }
         if (OK2==1) { inew += 1; ipointer2(iyr) = inew; }
         if (OK2==0) { ipointer2(iyr) = ipointer2(Match); }
-       } //--iyr
+      } //--iyr
       if (ig <= nsex) nSizeIncVaries(ig) = inew;
       if (ig > nsex && ig <=2*nsex) nMoltVaries(ig-nsex) = inew;
       if (ig > 2*nsex && ig <=3*nsex) nMatureVaries(ig-2*nsex) = inew;
       if (ig <= nsex) 
-       for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
-        iYrsIncChanges(ig,iyr) = ipointer2(iyr);
+        for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
+          iYrsIncChanges(ig,iyr) = ipointer2(iyr);
       if (ig > nsex && ig <= 2*nsex) 
-       for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
-        iYrsMoltChanges(ig=nsex,iyr) = ipointer2(iyr);
+        for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
+          iYrsMoltChanges(ig=nsex,iyr) = ipointer2(iyr);
       if (ig > 2*nsex && ig <= 3*nsex) 
-       for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
-        iYrsMatureChanges(ig-2*nsex,iyr) = ipointer2(iyr);
-     } //-- ig
-   
-   }
+        for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
+          iYrsMatureChanges(ig-2*nsex,iyr) = ipointer2(iyr);
+    } //-- OK
+  } //-- ig
   maxSizeIncVaries = max(nSizeIncVaries); 
   echoinput << "nSizeIncVaries " << nSizeIncVaries << endl;
   echoinput << "maxSizeIncVaries " << maxSizeIncVaries << endl;
@@ -3494,19 +3495,18 @@ DATA_SECTION
 
   // Read pre-specified probability of maturing matrices 
   3darray CustomMatureProbabilityMatrix(1,nsex,1,maxMatureVaries,1,nclass);          ///> Custom mature probability (read in)
-  !! for (int ig=1;ig<=nsex;ig++)
-  !!  if (nmature==2 && bUseCustomMatureProbability2(ig)==FIXED_PROB_MATURE)
-  !!   {
+  !! for (int ig=1;ig<=nsex;ig++){
+  !!   if (nmature==2 && bUseCustomMatureProbability2(ig)==FIXED_PROB_MATURE){
   !!    gmacs_ctl << "\n# Using custom mature probability" << endl;
   !!    for (int i=1;i<=nMatureVaries(ig);i++)
-  !!     for (int l=1;l<= nSizeSex(ig);l++) *(ad_comm::global_datafile) >>  CustomMatureProbabilityMatrix(ig,i,l);
+  !!      for (int l=1;l<= nSizeSex(ig);l++) *(ad_comm::global_datafile) >>  CustomMatureProbabilityMatrix(ig,i,l);
   !!    gmacs_ctl << "#Pre-specified mature probability" << endl;;
-  !!    for (int i=1;i<=nMatureVaries(ig);i++)
-  !!     {
+  !!    for (int i=1;i<=nMatureVaries(ig);i++){
   !!      for (int l=1;l<= nSizeSex(ig);l++)  gmacs_ctl << setw(6) << setprecision(4) << setfixed() << CustomMatureProbabilityMatrix(ig,i,l) << " ";
   !!      gmacs_ctl << endl;
-  !!     }
-  !!   }
+  !!    } //--i
+  !!   } //-- if (nmature==2 && bUseCustomMatureProbability2(ig)==FIXED_PROB_MATURE)
+  !! } //--ig
 
   // --------------------------------------------------------------------------------------------------------------------------------------
   // |--------------------------------|
@@ -5085,19 +5085,19 @@ DATA_SECTION
   
   init_vector Penalty_emphasis(1,13);                       ///> Weights on penalties
  LOCAL_CALCS
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(1)<<"\t#--Penalty on log_fdev (male+combined; female) to ensure they sum to zero"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(2)<<"\t#--Penalty on mean F by fleet to regularize the solution"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(3)<<"\t#--Not used"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(4)<<"\t#--Not used"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(5)<<"\t#--Not used"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(6)<<"\t#--Smoothness penalty on the recruitment devs"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(7)<<"\t#--Penalty on the difference of the mean_sex_ratio from 0.5"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(8)<<"\t#--Smoothness penalty on molting probability"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(9)<<"\t#--Smoothness penalty on selectivity patterns with class-specific coefficients"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(10)<<"\t#--Smoothness penalty on initial numbers at length"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(11)<<"\t#--Penalty on annual F-devs for males by fleet"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(12)<<"\t#--Penalty on annual F-devs for females by fleet"<<endl;
-  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(13)<<"\t#--Penalty on deviation parameters"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(1)<<"\t#--1. Penalty on log_fdev (male+combined; female) to ensure they sum to zero"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(2)<<"\t#--2. Penalty on mean F by fleet to regularize the solution"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(3)<<"\t#--3. Penalty on PrM2M(M) smoothness"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(4)<<"\t#--4. Penalty on PrM2M(F) smoothness"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(5)<<"\t#--5. Not used"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(6)<<"\t#--6. Smoothness penalty on the recruitment devs"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(7)<<"\t#--7. Penalty on the difference of the mean_sex_ratio from 0.5"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(8)<<"\t#--8. Smoothness penalty on molting probability"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(9)<<"\t#--9. Smoothness penalty on selectivity patterns with class-specific coefficients"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(10)<<"\t#--10. Smoothness penalty on initial numbers at length"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(11)<<"\t#--11. Penalty on annual F-devs for males by fleet"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(12)<<"\t#--12. Penalty on annual F-devs for females by fleet"<<endl;
+  gmacs_ctl<< setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(13)<<"\t#--13. Penalty on deviation parameters"<<endl;
  END_CALCS
 
   init_int eof_ctl;
@@ -5594,7 +5594,8 @@ PARAMETER_SECTION
   3darray molt_probability_in(1,nsex,1,maxSizeIncVaries,1,nclass);          ///> input probability of molting for free estimation
   matrix mature_prob_pass(1,nsex,1,nclass);                                 ///> passing into update routine  
   3darray mature_probability(1,nsex,syr,nyrRetro+numPrj,1,nclass);           ///> probability of mature
-  3darray mature_probability_in(1,nsex,1,maxSizeIncVaries,1,nclass);        ///> input probability of mature for free estimation
+  3darray mature_probability_in(1,nsex,1,maxSizeIncVaries,1,nclass);        ///> probability of mature for free estimation on arithmetic scale
+  3darray lgt_mat_probability_in(1,nsex,1,maxSizeIncVaries,1,nclass);       ///> probability of mature for free estimation on logit scale
   3darray ProbMolt(1,nsex,1,nclass,1,nclass);                               ///> Diagonal matrix of molt probabilities
   4darray growth_transition(1,nsex,1,maxSizeIncVaries,1,nclass,1,nclass);   ///> The time-dependent growth transition matrix
 
@@ -6350,145 +6351,145 @@ FUNCTION initialize_model_parameters
     } //-- h & igrow
  if (verbose >= 3) cout<<"--finished setting growth pars"<<endl;
  
-  for ( int h = 1; h <= nsex; h++ )
-   if (bUseCustomMoltProbability2(h) != FIXED_PROB_MOLT)
-    for (int igrow=1;igrow<=nMoltVaries(h);igrow++)
-     {
-      int OK; int irow; int irefrow; int iyr;
-      OK = 0; irow = 0;
-      for (int ivec=1;ivec<=nyrRetro+numPrj-syr+1;ivec++)
-       if (GrowPnt(nsex*Nyears4+(h-1)*Nyears4+ivec,nclass+4)==igrow && OK==0) { OK=1; irow=nsex*Nyears4+(h-1)*Nyears4+ivec; }
-      iyr = GrowPnt(irow,nclass+3);
-      if (igrow==1) irefrow = irow;
-     
-      // Extract parameters 
-      int ParNo; int RefParNo;int jpnt; int ienv_par2;
-      G_pars.initialize();
-      for (int ipar=1;ipar<=nclass+1;ipar++)
-       if (GrowPnt(irow,ipar) != 0)
-        {
-         if (GrowPnt(irow,ipar) >0 && GrowPnt(irow,ipar) < 10000)
-          {
-           ParNo = GrowPnt(irow,ipar);
-           RefParNo = GrowPnt(irefrow,nclass+5+ipar);
-           if (igrow==1) G_pars(ipar) = G_pars_est(ParNo);
-           if (igrow>0 && G_relative(ParNo)==0) G_pars(ipar) = G_pars_est(ParNo);
-           if (igrow>0 && G_relative(ParNo)==1) G_pars(ipar) = G_pars_est(RefParNo)*exp(G_pars_est(ParNo));
+  for (int h = 1; h <= nsex; h++) { // loop counter: h
+    if (bUseCustomMoltProbability2(h) != FIXED_PROB_MOLT) {
+      for (int igrow=1; igrow<=nMoltVaries(h); igrow++) { // loop counter: igrow
+        int OK; int irow; int irefrow; int iyr;
+        OK = 0; irow = 0;
+        for (int ivec=1; ivec<=nyrRetro+numPrj-syr+1; ivec++) { // loop counter: ivec
+          if (GrowPnt(nsex*Nyears4+(h-1)*Nyears4+ivec,nclass+4)==igrow && OK==0) {
+            OK=1;
+            irow=nsex*Nyears4+(h-1)*Nyears4+ivec;
           }
-         else
-          {
-           if (GrowPnt(irow,ipar) > 0)
-            {
-             RefParNo = GrowPnt(irefrow,nclass+5+ipar);
-             int EnvLinkVar = GrowPnt(irow,ipar) - int(GrowPnt(irow,ipar)/100.0)*100;
-             int EnvLink = int(GrowPnt(irow,ipar)/100) - int(GrowPnt(irow,ipar)/10000)*100;
-             int ParNo = int(GrowPnt(irow,ipar)/10000) - int(GrowPnt(irow,ipar)/1000000)*100;
-             // Now compute the adjustment
-             envpar = 0;
-             jpnt = ParNo;
-	     for (int ienv_par=1;ienv_par<=Env_link_nums(EnvLinkVar);ienv_par++)
-	      for (int jenv_par=1; jenv_par<=int(Env_specs(EnvLinkVar,ienv_par,2));jenv_par++)
-	       {
-	        ienv_par2 = int(Env_specs(EnvLinkVar,ienv_par,5));
-	        envpar += G_pars_est(jpnt)*pow(Env_vars_used(iyr,ienv_par2),float(jenv_par));
-	        jpnt += 1;
-	       }
-	    if (EnvLink==1) G_pars(ipar) = G_pars_est(RefParNo) + envpar;
-	    if (EnvLink==2) G_pars(ipar) = G_pars_est(RefParNo) * envpar;
-	    if (EnvLink==3) G_pars(ipar) = G_pars_est(RefParNo) * exp(envpar);
-           }
-            else
-            {
-             int GrowPnt2 = -1*GrowPnt(irow,nclass+5+ipar);
-             int Devpar = GrowPnt2  - int(GrowPnt2/100.0)*100;
-             G_pars(ipar) = G_pars_est(RefParNo)*exp(par_devs(Devpar)); 
+        } // for ivec
+        iyr = GrowPnt(irow,nclass+3);
+        if (igrow==1) irefrow = irow;
+
+        // Extract parameters
+        int ParNo; int RefParNo; int jpnt; int ienv_par2;
+        G_pars.initialize();
+        for (int ipar=1; ipar<=nclass+1; ipar++) { // loop counter: ipar
+          if (GrowPnt(irow,ipar) != 0) {
+            if (GrowPnt(irow,ipar) >0 && GrowPnt(irow,ipar) < 10000) {
+              ParNo = GrowPnt(irow,ipar);
+              RefParNo = GrowPnt(irefrow,nclass+5+ipar);
+              if (igrow==1) G_pars(ipar) = G_pars_est(ParNo);
+              if (igrow>0 && G_relative(ParNo)==0) G_pars(ipar) = G_pars_est(ParNo);
+              if (igrow>0 && G_relative(ParNo)==1) G_pars(ipar) = G_pars_est(RefParNo)*exp(G_pars_est(ParNo));
+            } else {
+              if (GrowPnt(irow,ipar) > 0) {
+                RefParNo = GrowPnt(irefrow,nclass+5+ipar);
+                int EnvLinkVar = GrowPnt(irow,ipar) - int(GrowPnt(irow,ipar)/100.0)*100;
+                int EnvLink = int(GrowPnt(irow,ipar)/100) - int(GrowPnt(irow,ipar)/10000)*100;
+                int ParNo = int(GrowPnt(irow,ipar)/10000) - int(GrowPnt(irow,ipar)/1000000)*100;
+                // Now compute the adjustment
+                envpar = 0;
+                jpnt = ParNo;
+                for (int ienv_par=1; ienv_par<=Env_link_nums(EnvLinkVar); ienv_par++) { // loop counter: ienv_par
+                  for (int jenv_par=1; jenv_par<=int(Env_specs(EnvLinkVar,ienv_par,2)); jenv_par++) { // loop counter: jenv_par
+                    ienv_par2 = int(Env_specs(EnvLinkVar,ienv_par,5));
+                    envpar += G_pars_est(jpnt)*pow(Env_vars_used(iyr,ienv_par2),float(jenv_par));
+                    jpnt += 1;
+                  } // for jenv_par
+                } // for ienv_par
+                if (EnvLink==1) G_pars(ipar) = G_pars_est(RefParNo) + envpar;
+                if (EnvLink==2) G_pars(ipar) = G_pars_est(RefParNo) * envpar;
+                if (EnvLink==3) G_pars(ipar) = G_pars_est(RefParNo) * exp(envpar);
+              } else {
+                int GrowPnt2 = -1*GrowPnt(irow,nclass+5+ipar);
+                int Devpar = GrowPnt2 - int(GrowPnt2/100.0)*100;
+                G_pars(ipar) = G_pars_est(RefParNo)*exp(par_devs(Devpar));
+              }
             }
           }
-        
-        } //-- ipar
-          
-      if (bUseCustomMoltProbability2(h) == LOGISTIC_PROB_MOLT)
-       {
-        molt_mu(h,igrow) = G_pars(1);
-        molt_cv(h,igrow) = G_pars(2);
-       }
-      if (bUseCustomMoltProbability2(h) == FREE_PROB_MOLT  )
-       {
-        for (int l=1; l<=nclass;l++) molt_probability_in(h,igrow,l) = G_pars(1);
-       } 
-      } //-- h & igrow
-   if (verbose >= 3) cout<<"--finished setting molt pars"<<endl;
-      
-   // Extract probability of maturing   
-   int icnt = 0;
-   for ( int h = 1; h <= nsex; h++ )
-    if (bUseCustomMatureProbability2(h) != FIXED_PROB_MATURE)
-     for (int igrow=1;igrow<=nMatureVaries(h);igrow++) 
-      { 
-       int OK; int irow; int irefrow; int iyr;
-       OK = 0; irow = 0;
-       for (int ivec=1;ivec<=nyrRetro+numPrj-syr+1;ivec++)
-        if (GrowPnt(2*nsex*Nyears4+(h-1)*Nyears4+ivec,nclass+4)==igrow && OK==0) { OK=1; irow=2*nsex*Nyears4+(h-1)*Nyears4+ivec; }
-       iyr = GrowPnt(irow,nclass+3);
-       if (igrow==1) irefrow = irow;
-     
-       // Extract parameters 
-       int ParNo; int RefParNo;int jpnt; int ienv_par2;
-       G_pars.initialize();
-       for (int ipar=1;ipar<=nclass+1;ipar++)
-        if (GrowPnt(irow,ipar) != 0)
-         {
-          RefParNo = GrowPnt(irefrow,ipar);
-          if (GrowPnt(irow,ipar) >0 && GrowPnt(irow,ipar) < 10000)
-           {
-            ParNo = GrowPnt(irow,ipar);
-            if (igrow==1) G_pars(ipar) = G_pars_est(ParNo);
-            if (igrow>0 && G_relative(ParNo)==0) G_pars(ipar) = G_pars_est(ParNo);
-            if (igrow>0 && G_relative(ParNo)==1) G_pars(ipar) = G_pars_est(RefParNo)*exp(G_pars_est(ParNo));
-           } 
-          else
-           {
-            if (GrowPnt(irow,ipar) > 0)
-             {
-              RefParNo = GrowPnt(irefrow,nclass+5+ipar);
-              int EnvLinkVar = GrowPnt(irow,ipar) - int(GrowPnt(irow,ipar)/100.0)*100;
-              int EnvLink = int(GrowPnt(irow,ipar)/100) - int(GrowPnt(irow,ipar)/10000)*100;
-              int ParNo = int(GrowPnt(irow,ipar)/10000) - int(GrowPnt(irow,ipar)/1000000)*100;
-              // Now compute the adjustment
-              envpar = 0;
-              jpnt = ParNo;
-	      for (int ienv_par=1;ienv_par<=Env_link_nums(EnvLinkVar);ienv_par++)
-	       for (int jenv_par=1; jenv_par<=int(Env_specs(EnvLinkVar,ienv_par,2));jenv_par++)
-	        {
-	         ienv_par2 = int(Env_specs(EnvLinkVar,ienv_par,5));
-	         envpar += G_pars_est(jpnt)*pow(Env_vars_used(iyr,ienv_par2),float(jenv_par));
-	         jpnt += 1;
-	       }
-	      if (EnvLink==1) G_pars(ipar) = G_pars_est(RefParNo) + envpar;
-	      if (EnvLink==2) G_pars(ipar) = G_pars_est(RefParNo) * envpar;
-	      if (EnvLink==3) G_pars(ipar) = G_pars_est(RefParNo) * exp(envpar);
-             }
-            else
-             {
-              int GrowPnt2 = -1*GrowPnt(irow,nclass+5+ipar);
-              int Devpar = GrowPnt2  - int(GrowPnt2/100.0)*100;
-              G_pars(ipar) = G_pars_est(RefParNo)*exp(par_devs(Devpar)); 
-             }
-           }
-       
-         } //-- ipar
+        } // for ipar
 
-       if (bUseCustomMatureProbability2(h) == LOGISTIC_PROB_MATURE)
-        {
-         mature_mu(h,igrow) = G_pars(1);
-         mature_cv(h,igrow) = G_pars(1);
+        if (bUseCustomMoltProbability2(h) == LOGISTIC_PROB_MOLT) {
+          molt_mu(h,igrow) = G_pars(1);
+          molt_cv(h,igrow) = G_pars(2);
         }
-       if (bUseCustomMatureProbability2(h) == FREE_PROB_MATURE  )
-        {
-         for (int l=1; l<=nclass;l++) mature_probability_in(h,igrow,l) = G_pars(1);
-        } 
-      } //-- h & Igrow
-   if (verbose >= 3) cout<<"--finished setting maturity pars"<<endl;
+        if (bUseCustomMoltProbability2(h) == FREE_PROB_MOLT) {
+          for (int l=1; l<=nclass; l++) { // loop counter: l
+            molt_probability_in(h,igrow,l) = G_pars(l); // FIXED 20261215. TODO: shouldn't this be G_pars(l) instead of G_pars(1)?
+          } // for l
+        }
+      } // for igrow
+    }
+  } // for h
+  if (verbose >= 3) cout<<"--finished setting molt pars"<<endl;
+      
+    // Extract probability of maturing   
+    int icnt = 0;
+    for ( int h = 1; h <= nsex; h++ ){
+      if (bUseCustomMatureProbability2(h) != FIXED_PROB_MATURE){
+        for (int igrow=1;igrow<=nMatureVaries(h);igrow++) { 
+          int OK; int irow; int irefrow; int iyr;
+          OK = 0; irow = 0;
+          for (int ivec=1;ivec<=nyrRetro+numPrj-syr+1;ivec++){
+            if (GrowPnt(2*nsex*Nyears4+(h-1)*Nyears4+ivec,nclass+4)==igrow && OK==0) { 
+              OK=1; irow=2*nsex*Nyears4+(h-1)*Nyears4+ivec; 
+            }
+          } // end for ivec
+          iyr = GrowPnt(irow,nclass+3);
+          if (igrow==1) irefrow = irow;
+     
+          // Extract parameters 
+          int ParNo; int RefParNo;int jpnt; int ienv_par2;
+          G_pars.initialize();
+          for (int ipar=1;ipar<=nclass+1;ipar++){
+            if (GrowPnt(irow,ipar) != 0){
+              RefParNo = GrowPnt(irefrow,ipar);
+              if (GrowPnt(irow,ipar) >0 && GrowPnt(irow,ipar) < 10000){
+                ParNo = GrowPnt(irow,ipar);
+                if (igrow==1) G_pars(ipar) = G_pars_est(ParNo);
+                if (igrow>0 && G_relative(ParNo)==0) G_pars(ipar) = G_pars_est(ParNo);
+                if (igrow>0 && G_relative(ParNo)==1) G_pars(ipar) = G_pars_est(RefParNo)*exp(G_pars_est(ParNo));
+              } else {
+                if (GrowPnt(irow,ipar) > 0) {
+                  RefParNo = GrowPnt(irefrow,nclass+5+ipar);
+                  int EnvLinkVar = GrowPnt(irow,ipar) - int(GrowPnt(irow,ipar)/100.0)*100;
+                  int EnvLink = int(GrowPnt(irow,ipar)/100) - int(GrowPnt(irow,ipar)/10000)*100;
+                  int ParNo = int(GrowPnt(irow,ipar)/10000) - int(GrowPnt(irow,ipar)/1000000)*100;
+                  // Now compute the adjustment
+                  envpar = 0;
+                  jpnt = ParNo;
+                  for (int ienv_par=1;ienv_par<=Env_link_nums(EnvLinkVar);ienv_par++){
+                    for (int jenv_par=1; jenv_par<=int(Env_specs(EnvLinkVar,ienv_par,2));jenv_par++) {
+                      ienv_par2 = int(Env_specs(EnvLinkVar,ienv_par,5));
+                      envpar += G_pars_est(jpnt)*pow(Env_vars_used(iyr,ienv_par2),float(jenv_par));
+                      jpnt += 1;
+                    }
+                  } //--ienv_par
+                  if (EnvLink==1) G_pars(ipar) = G_pars_est(RefParNo) + envpar;
+                  if (EnvLink==2) G_pars(ipar) = G_pars_est(RefParNo) * envpar;
+                  if (EnvLink==3) G_pars(ipar) = G_pars_est(RefParNo) * exp(envpar);
+                } else {
+                  int GrowPnt2 = -1*GrowPnt(irow,nclass+5+ipar);
+                  int Devpar = GrowPnt2  - int(GrowPnt2/100.0)*100;
+                  G_pars(ipar) = G_pars_est(RefParNo)*exp(par_devs(Devpar)); 
+                }
+              }
+            } //--GrowPnt(irow,ipar) != 0
+          } //-- ipar
+
+          if (bUseCustomMatureProbability2(h) == LOGISTIC_PROB_MATURE) {
+            mature_mu(h,igrow) = G_pars(1);
+            mature_cv(h,igrow) = G_pars(2); //--fixed 20261215. TODO: should be G_pars(2) not G_pars(1)??
+          }
+          if ((bUseCustomMatureProbability2(h) == FREE_PROB_MATURE)) {
+            for (int l=1; l<=nclass;l++) mature_probability_in(h,igrow,l) = G_pars(l); //--fixed 20261215. TODO: should be G_pars(l) not G_pars(1)??
+          } 
+          if ((bUseCustomMatureProbability2(h) == FREE_LGT_PROB_MATURE)) { //--NEW 20261225 v3.00.03
+            for (int l=1; l<=nclass;l++) {
+              lgt_mat_probability_in(h,igrow,l) = G_pars(l);                //--logit-scale (need to save for smoothness penalty)
+              mature_probability_in(h,igrow,l)  = 1./(1.0+exp(-G_pars(l))); //--on arithmetic scale
+            }
+            if (verbose >= 3) cout << "mature_probability_in(h= " << h << ",igrow= " << igrow <<  ") = " << mature_probability_in(h,igrow) << endl;
+          } 
+        } //-- Igrow
+      } //--bUseCustomMatureProbability2(h) != FIXED_PROB_MATURE
+    } //-- for h
+    if (verbose >= 3) cout<<"--finished setting maturity pars"<<endl;
      
   // Get selectivity parameters
   nsel_use = 0;
@@ -8251,10 +8252,12 @@ FUNCTION calc_mature_probability
       }
 
       // Estimated free probability of maturing
-      if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)
-        mature_probability(h)(i) = mature_probability_in(h,igrow); 
+      if ((bUseCustomMatureProbability2(h)==FREE_PROB_MATURE)||
+          (bUseCustomMatureProbability2(h)==FREE_LGT_PROB_MATURE))
+             mature_probability(h)(i) = mature_probability_in(h,igrow); //--already transformed (if necessry) to arithmetic scale
 
       if ((verbose>3)&&(NfunCall<2)){
+        cout << "Mature probabilityfor sex, year " << h << " " << i << endl << mature_probability(h)(i) << endl;
         if (std::isnan(value(sum(mature_probability(h)(i))))) {
           cout << "Mature probability has NaNs for sex, year " << h << " " << i << endl;
           exit(-1);
@@ -8676,6 +8679,9 @@ FUNCTION void update_population_numbers_at_length_season_new(const int i, const 
     if ((nmature==1)&&(nshell==2)){
       if (verbose==4 && i==syr) {cout << "Case C: 2 shell conditions and 1 maturity state. sex = "<< h << endl;}
       //TODO: implement
+      cout << "Entering Case C: 2 shell conditions and 1 maturity state." << endl;
+      cout << "Not implemented yet in update_population_numbers_at_length_season_new." << endl;
+      exit(-1);
     }//--(nmature==1)&&(nshell==2)
 
     //-----------NMATURE = 2; NSHELL = 1
@@ -8709,7 +8715,7 @@ FUNCTION void update_population_numbers_at_length_season_new(const int i, const 
           nn_imm = os_imm +          elem_prod(ns_imm,1.0-mature_prob_pass(h));  // combine imms
           nn_mat = os_mat + ns_mat + elem_prod(ns_imm,    mature_prob_pass(h));  // combine mats w/ formerly imm that molted to maturity
         } else {// Term_molt==2
-          //--transition from immature to mature based on pre-molt size (standard GMACS)
+          //--transition from immature to mature based on pre-molt size (standard TCSAM02)
           //--molt-to-maturity is a terminal molt
           os_mat = n_mat;  // previously mature, did not molt (couldn't)
 
@@ -11604,6 +11610,24 @@ FUNCTION growth_likelihood
 
 // --------------------------------------------------------------------------------------------------
 
+FUNCTION dvar_vector second_difference(const dvar_vector& x, double lower_bound, double upper_bound) 
+  RETURN_ARRAYS_INCREMENT();
+  int n = 0; 
+  ivector idx(x.indexmin(), x.indexmax());
+  for (int i=x.indexmin(); i<=x.indexmax(); i++){
+    if ((lower_bound<value(x(i)))&&(value(x(i)) < upper_bound)) {
+      idx(n+1) = i;
+      n++;
+    }
+  }
+  dvar_vector y(1,n);
+  for (int i=1;i<=n;i++)
+    y(i) = x(idx(i));
+  dvar_vector z = first_difference(first_difference(y));
+  RETURN_ARRAYS_DECREMENT();
+  return z;
+
+
   /**
    * @brief calculate objective function
    * @details
@@ -11677,6 +11701,30 @@ FUNCTION calc_objective_function
   }
    
   if (verbose >= 3) cout<<"finished penalties on mean F"<<endl;
+
+  // 3) smoothness penalty on molt to maturity
+  if (verbose >= 3) cout<<"starting smoothness penalty on molt to maturity"<<endl;
+  for (int h=1;h<=nsex;h++){
+    if (bUseCustomMatureProbability2(h)==FREE_PROB_MATURE){
+      // Smoothness penalty on mature probability for free length-based parameters
+      for (int igrow=1;igrow<=nMatureVaries(h);igrow++){
+        if (h==1)
+          nlogPenalty(3) += 0.5*norm2(second_difference(mature_probability_in(h,igrow),-90,90));  
+        if (h==2)
+          nlogPenalty(4) += 0.5*norm2(second_difference(mature_probability_in(h,igrow),-90,90));  
+      }
+    }
+    if (bUseCustomMatureProbability2(h)==FREE_LGT_PROB_MATURE){
+      // Smoothness penalty on logit-scale mature probability for free length-based parameters
+      for (int igrow=1;igrow<=nMatureVaries(h);igrow++){
+        if (h==1)
+          nlogPenalty(3) += 0.5*norm2(second_difference(lgt_mat_probability_in(h,igrow),-90,90));
+        if (h==2)
+          nlogPenalty(4) += 0.5*norm2(second_difference(lgt_mat_probability_in(h,igrow),-90,90));
+      }
+    }
+  }
+  if (verbose >= 3) cout<<"finished smoothness penalty on molt to maturity"<<endl;
 
   // 6) Smoothness penalty on recruitment devs.
   if (verbose >= 3) cout<<"starting penalties on rec_devs"<<endl;
@@ -14752,6 +14800,8 @@ FUNCTION CreateOutput
   OutFile1 << "--Penalties: list" << endl;
     OutFile1 << "1. Mean_Fbar=0: "   << nlogPenalty(1)  << " " << Penalty_emphasis(1)  << " " << nlogPenalty(1)*Penalty_emphasis(1) << endl;
     OutFile1 << "2. Mean_Fdev: "     << nlogPenalty(2)  << " " << Penalty_emphasis(2)  << " " << nlogPenalty(2)*Penalty_emphasis(2) << endl;
+    OutFile1 << "3. PrM2M(M)_smoothness: " << nlogPenalty(3)  << " " << Penalty_emphasis(3)  << " " << nlogPenalty(3)*Penalty_emphasis(3) << endl;
+    OutFile1 << "4. PrM2M(F)_smoothness: " << nlogPenalty(4)  << " " << Penalty_emphasis(4)  << " " << nlogPenalty(4)*Penalty_emphasis(4) << endl;
     OutFile1 << "6. Rec_dev: "       << nlogPenalty(6)  << " " << Penalty_emphasis(6)  << " " << nlogPenalty(6)*Penalty_emphasis(6) << endl;
     OutFile1 << "7. Sex_ratio: "     << nlogPenalty(7)  << " " << Penalty_emphasis(7)  << " " << nlogPenalty(7)*Penalty_emphasis(7) << endl;
     OutFile1 << "8. Molt_prob: "     << nlogPenalty(8)  << " " << Penalty_emphasis(8)  << " " << nlogPenalty(8)*Penalty_emphasis(8) << endl;
@@ -14783,16 +14833,18 @@ FUNCTION CreateOutput
   RepFile1 << "Initial_size_structure " << " summary    NA        NA        NA    NA        NA      " << TempSS           << " 1 "  << TempSS      << endl;
   RepFile1 << "Positive_growth_penalty" << " summary    NA        NA        NA    NA        NA      " << grwthPosFun      << " 1 "  << grwthPosFun << endl;
   RepFile1 << "Total                  " << " summary    NA        NA        NA    NA        NA      " << objfun           << " 1 "  << objfun      << endl;
-  RepFile1 << "Mean_Fbar=0            " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(1)   << " 1 " << nlogPenalty(1)*Penalty_emphasis(1) << endl;
-  RepFile1 << "Mean_Fdev              " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(2)   << " 1 " << nlogPenalty(2)*Penalty_emphasis(2) << endl;
-  RepFile1 << "Rec_dev                " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(6)   << " 1 " << nlogPenalty(6)*Penalty_emphasis(6) << endl;
-  RepFile1 << "Sex_ratio              " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(7)   << " 1 " << nlogPenalty(7)*Penalty_emphasis(7) << endl;
-  RepFile1 << "Molt_prob              " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(8)   << " 1 " << nlogPenalty(8)*Penalty_emphasis(8) << endl;
-  RepFile1 << "Smooth_select          " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(9)   << " 1 " << nlogPenalty(9)*Penalty_emphasis(9) << endl;
-  RepFile1 << "Init_numbers           " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(10)  << " 1 " << nlogPenalty(10)*Penalty_emphasis(10) << endl;
-  RepFile1 << "Fdevs_(flt)            " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(11)  << " 1 " << nlogPenalty(11)*Penalty_emphasis(11) << endl;
-  RepFile1 << "Fdovs_(flt)            " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(12)  << " 1 " << nlogPenalty(12)*Penalty_emphasis(12) << endl;
-  RepFile1 << "SelDevs                " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(13)  << " 1 " << nlogPenalty(13)*Penalty_emphasis(13) << endl;
+  RepFile1 << "Mean_Fbar=0            " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(1)   << " " << Penalty_emphasis(1) << " " << nlogPenalty(1)*Penalty_emphasis(1) << endl;
+  RepFile1 << "Mean_Fdev              " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(2)   << " " << Penalty_emphasis(2) << " " << nlogPenalty(2)*Penalty_emphasis(2) << endl;
+  RepFile1 << "PrM2M(M)_smoothness    " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(3)   << " " << Penalty_emphasis(3) << " " << nlogPenalty(3)*Penalty_emphasis(3) << endl;
+  RepFile1 << "PrM2M(F)_smoothness    " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(4)   << " " << Penalty_emphasis(4) << " " << nlogPenalty(4)*Penalty_emphasis(4) << endl;
+  RepFile1 << "Rec_dev                " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(6)   << " " << Penalty_emphasis(6) << " " << nlogPenalty(6)*Penalty_emphasis(6) << endl;
+  RepFile1 << "Sex_ratio              " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(7)   << " " << Penalty_emphasis(7) << " " << nlogPenalty(7)*Penalty_emphasis(7) << endl;
+  RepFile1 << "Molt_prob              " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(8)   << " " << Penalty_emphasis(8) << " " << nlogPenalty(8)*Penalty_emphasis(8) << endl;
+  RepFile1 << "Smooth_select          " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(9)   << " " << Penalty_emphasis(9) << " " << nlogPenalty(9)*Penalty_emphasis(9) << endl;
+  RepFile1 << "Init_numbers           " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(10)  << " " << Penalty_emphasis(10) << " " << nlogPenalty(10)*Penalty_emphasis(10) << endl;
+  RepFile1 << "Fdevs_(flt)            " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(11)  << " " << Penalty_emphasis(11) << " " << nlogPenalty(11)*Penalty_emphasis(11) << endl;
+  RepFile1 << "Fdovs_(flt)            " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(12)  << " " << Penalty_emphasis(12) << " " << nlogPenalty(12)*Penalty_emphasis(12) << endl;
+  RepFile1 << "SelDevs                " << " penalty    NA        NA        NA    NA        NA      " << nlogPenalty(13)  << " " << Penalty_emphasis(13) << " " << nlogPenalty(13)*Penalty_emphasis(13) << endl;
   for (int id=1; id<=nloglike(1).size();id++){
     dvector dc = dCatchData(id,1);
     RepFile1 << "Catch_data              " << catchtypes(dc(7)) << " NA      " << fleetname(dc(3)) << " " << unitstypes(dc(8)) << " " << sexes(dc(4)) << " " << "NA" << " " <<  
@@ -16691,6 +16743,12 @@ FUNCTION CreateOutput
   OutFile2 << nlogPenalty(1)*Penalty_emphasis(1) << endl;
   OutFile2 << "MeanF_dev"  <<endl;
   OutFile2 << nlogPenalty(2)*Penalty_emphasis(2) << endl;
+  OutFile2 << "MeanF_dev"  <<endl;
+  OutFile2 << nlogPenalty(2)*Penalty_emphasis(2) << endl;
+  OutFile2 << "PrM2M(M)_smoothness"  <<endl;
+  OutFile2 << nlogPenalty(3)*Penalty_emphasis(3) << endl;
+  OutFile2 << "PrM2M(F)_smoothness"  <<endl;
+  OutFile2 << nlogPenalty(4)*Penalty_emphasis(4) << endl;
   OutFile2 << "Rec_dev" << endl;
   OutFile2 << nlogPenalty(6)*Penalty_emphasis(6) << endl;
   OutFile2 << "Sex_ratio" << endl;
@@ -17740,19 +17798,19 @@ FUNCTION WriteFiles
    }
   OutInpFile1 << "\n## Emphasis Factors (Priors/Penalties: 13 values) ##" << endl;
   
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(1)<<"\t#--Penalty on log_fdev (male+combined; female) to ensure they sum to zero"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(2)<<"\t#--Penalty on mean F by fleet to regularize the solution"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(3)<<"\t#--Not used"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(4)<<"\t#--Not used"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(5)<<"\t#--Not used"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(6)<<"\t#--Smoothness penalty on the recruitment devs"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(7)<<"\t#--Penalty on the difference of the mean_sex_ratio from 0.5"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(8)<<"\t#--Smoothness penalty on molting probability"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(9)<<"\t#--Smoothness penalty on selectivity patterns with class-specific coefficients"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(10)<<"\t#--Smoothness penalty on initial numbers at length"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(11)<<"\t#--Penalty on annual F-devs for males by fleet"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(12)<<"\t#--Penalty on annual F-devs for females by fleet"<<endl;
-  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(13)<<"\t#--Penalty on deviation parameters"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(1)<<"\t#--1. Penalty on log_fdev (male+combined; female) to ensure they sum to zero"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(2)<<"\t#--2. Penalty on mean F by fleet to regularize the solution"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(3)<<"\t#--3. PrM2M(M) smoothness penalty"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(4)<<"\t#--4. PrM2M(F) smoothness penalty"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(5)<<"\t#--5. Not used"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(6)<<"\t#--6. Smoothness penalty on the recruitment devs"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(7)<<"\t#--7. Penalty on the difference of the mean_sex_ratio from 0.5"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(8)<<"\t#--8. Smoothness penalty on molting probability"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(9)<<"\t#--9. Smoothness penalty on selectivity patterns with class-specific coefficients"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(10)<<"\t#--10. Smoothness penalty on initial numbers at length"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(11)<<"\t#--11. Penalty on annual F-devs for males by fleet"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(12)<<"\t#--12. Penalty on annual F-devs for females by fleet"<<endl;
+  OutInpFile1 << setw(11) << setprecision(4) << setfixed() <<Penalty_emphasis(13)<<"\t#--13. Penalty on deviation parameters"<<endl;
 
   OutInpFile1 << endl;
   OutInpFile1 << eof_ctl << "  #--end-of-file marker" << endl;
@@ -18239,6 +18297,8 @@ GLOBALS_SECTION
   #define LOGISTIC_PROB_MATURE 2
   #undef FREE_PROB_MATURE
   #define FREE_PROB_MATURE 3
+  #undef FREE_LGT_PROB_MATURE
+  #define FREE_LGT_PROB_MATURE 4
 
   #undef NO_PRIOR
   #define NO_PRIOR -1
@@ -19004,7 +19064,15 @@ FINAL_SECTION
 // 2026-10-27 ** AEP. Replaced ssn=1 with ssn=season_ssb in remaining calls to calc_brute_equilibrium in calc_spr_reference2; does not affect calculations 
 //                    because returned vector equilibrium numbers is not used (function is called for side effect on ssb_pass).
 // 2026-10-27 ** WTS. Merged AEP changes into above into TPL, updated version to 3.00.02 and date to 2026-10-27. Added comments.
-
+// 2026-12-15 ** WTS. Updated version to 3.00.03 and compile date to 2026-12-15. Minor code reformatting and comments added.
+//                    Major: molt_probability_in(h,igrow,l) = G_pars(l); //changed to G_pars(l) from G_pars(1)
+//                    Major: mature_probability_in(h,igrow,l) = G_pars(l); //changed to G_pars(l) from G_pars(1)
+//                    Major: mature_cv_in(h,igrow) = G_pars(2); //changed to G_pars(2) from G_pars(1)
+//                    Major: Added flag FREE_LGT_PROB_MATURE to indicate that input free parameters for the probability of molt to maturity 
+//                    is specified on the logit scale. Estimated values are saved in lgt_mat_probability_in(h,igrow,l) = G_pars(l) and 
+//                    then converted to arithmetic scale. Sex-specific smoothing enalties can be applied to the parameters (logit- or 
+//                    arithmetic-scale) using Penalty_empahasis coeffecients 3 and 4 (formerly unused, so this does not require a change to 
+//                    the ctl file) to scale the penalties computed as squared second differences of the estimated parameters.
 
 // To-do list
 // 1 - revise size of log_vn vector (estimated multinomial sample sizes). currently it's = max(iCompAggregator), but it possibly makes more sense 
