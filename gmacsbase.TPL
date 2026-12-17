@@ -102,13 +102,13 @@
 // -maxFnCalls x: stop after "x" objective function calls
 // -jitter seed : jitter initial parameter values (if seed=0, RNG is initialized using current time)
 //                 overrides gmacs.dat setting
-// -retro n : do retrospective run with 'n' peels
+// -doRetro n : do retrospective run with 'n' peels
 // -nproj n: do projections ahead for 'n' years
 // -MSE : do Management Strategy Evaluations
 // ************************************************************************************ //
 DATA_SECTION
 
-  !! TheHeader = adstring("## GMACS Version 3.00.03; ** WTS **; Compiled 2026-12-15");
+  !! TheHeader = adstring("## GMACS Version 3.00.04; ** WTS **; Compiled 2026-12-16");
 
  LOCAL_CALCS
   int opt,on;
@@ -962,8 +962,9 @@ DATA_SECTION
       gmacs_data << "# Year Season Fleet Sex Obs CV Type Units Mult Effort Discard_mortality" << endl;
       for (int iCatOut=1;iCatOut<=nCatchDF;iCatOut++){
         for (int irow=1;irow<=nCatchRows(iCatOut); irow++) {
-          if (dCatchData(iCatOut,irow,1) <= nyrRetro) {
+          //if (dCatchData(iCatOut,irow,1) <= nyrRetro) {
             if (fmtCDS_in>0) gmacs_data << "# ";
+            if (dCatchData(iCatOut,irow,1) <= nyrRetro) gmacs_data << "# ";
             gmacs_data << (int) dCatchData(iCatOut,irow)(1) << " ";
             gmacs_data << (int) dCatchData(iCatOut,irow)(2) << " ";
             gmacs_data << (int) dCatchData(iCatOut,irow)(3) << " ";
@@ -989,7 +990,7 @@ DATA_SECTION
             TempW = 0.5/(SDlogD*SDlogD);
             gmacs_data << "Sd of log = " << SDlogD << "; Weight = " << TempW << " ";
             gmacs_data << endl;
-          }//--dCatchData(iCatOut,irow,1) <= nyrRetro
+          //}//--dCatchData(iCatOut,irow,1) <= nyrRetro
         }//--irow
       }//--iCatOut
     }
@@ -1841,15 +1842,15 @@ DATA_SECTION
   init_int spr_Prop_syr;
   init_int spr_Prop_nyr;
   !! if (spr_Prop_syr==0) spr_Prop_syr = nyr;
-  !! WRITEPRJ(spr_Prop_syr);
   !! if (spr_Prop_syr < syr) { cout << "First year for computing season lengths (spr_Prop_syr = "<<spr_Prop_syr<<") must be syr ("<<syr<<") or later: STOPPING" << endl; exit(1); }
   !! if (spr_Prop_nyr==0) spr_Prop_nyr = nyr;
-  !! WRITEPRJ(spr_Prop_nyr);
   !! if (spr_Prop_nyr > nyr) { cout << "Last year for computing season lengths (spr_Prop_nyr = "<<spr_Prop_nyr<<") must be nyr ("<<nyr<<") or earlier: STOPPING" << endl; exit(1); }
   !! if( spr_Prop_nyr < spr_Prop_syr)  { cout << "Last year for computing season lengths (spr_Prop_nyr = "<<spr_Prop_nyr<<") must be later than the first year (spr_Prop_syr = "<<spr_Prop_syr<<") " << endl; exit(1); }
   !! spr_Prop_nyr = spr_Prop_nyr - numPeels;
   !! if (spr_Prop_syr > spr_Prop_nyr) spr_Prop_syr = spr_Prop_nyr;
-
+  !! WRITEPRJ(spr_Prop_syr);
+  !! WRITEPRJ(spr_Prop_nyr);
+  
   init_int spr_grow_yr;
   !! if (spr_grow_yr==0) spr_grow_yr = nyr;
   !! if (spr_grow_yr < syr) { cout << "Year for computing growth (spr_grow_yr = "<<spr_grow_yr<<") must be syr ("<<syr<<") or later: STOPPING" << endl; exit(1); }
@@ -2244,9 +2245,10 @@ DATA_SECTION
   int bias2;                                               ///> First full bias-correction
   int bias3;                                               ///> Last full bias-correction
   int bias4;                                               ///> Last year of bias-correction
-  int recZ_flag;                                           ///> recruitment size distribution option (0: standard way; 1: Tanner crab approach)
+  int flg_RecZ;                                           ///> recruitment size distribution option (0: standard way; 1: Tanner crab approach)
   int Term_molt;                                           ///> Consider terminal molting?
   int IsTyler;                                             ///> Kluge for "2 area" model
+  int flg_TannerM;                                         ///> Flag for Tanner M paramterization(0 = off; 1 = on; curently keyed to flg_RecZ. TODO: add as additional model_control input)
   vector Rec_bias(syr,nyr);
  
  LOCAL_CALCS
@@ -2295,7 +2297,7 @@ DATA_SECTION
     bias2               = int(model_controls(itmp++));  
     bias3               = int(model_controls(itmp++));  
     bias4               = int(model_controls(itmp++));  
-    recZ_flag           = int(model_controls(itmp++));  
+    flg_RecZ            = int(model_controls(itmp++));  
     Term_molt           = int(model_controls(itmp++));	
     if (Term_molt>0 && nmature==1){
       cout << "Error: terminal molt requires two maturity partitions" << endl;
@@ -2304,6 +2306,7 @@ DATA_SECTION
       exit(1);
     }
     IsTyler             = int(model_controls(itmp++));  //--itmp = 19
+    flg_TannerM = flg_RecZ; //--kluge to turn on Tanner-like M. TODO: = int(model_controls(itmp++));  //--itmp = 20
     if (itmp!=20) {
       cout << "Error: itmp does not equal 20 after reading model controls. itmp = " << itmp << endl;
       echoinput << "Error: itmp does not equal 20 after reading model controls. itmp = " << itmp << endl;
@@ -2328,47 +2331,47 @@ DATA_SECTION
     gmacs_ctl << "##  OTHER  CONTROLS" << endl;
     gmacs_ctl << "##  ------------------------------------------------------------------------------------ ##" << endl;
     itmp = 1;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # First year of recruitment estimation" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++  )) << " # Last year of recruitment estimation" << endl;
-   gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Phase for recruitment estimation" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Phase for recruitment sex-ratio estimation" << endl;
-    gmacs_ctl << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # Initial value for recruitment sex-ratio" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Initial conditions (0 = Unfished, 1 = Steady-state fished, 2 = Free parameters, 3 = Free parameters (revised)), 5 = zero population" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Reference size-class for initial conditons = 3" << endl;
-    gmacs_ctl << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # Lambda (proportion of mature male biomass for SPR reference points)" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Stock-Recruit-Relationship (0 = none, 1 = Beverton-Holt)" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Use years specified to computed average sex ratio in the calculation of average recruitment for reference points (0 = off -i.e. Rec based on End year, 1 = on)" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Years to compute equilibria" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Phase for deviation parameters" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # First year of bias-correction" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # First full bias-correction" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Last full bias-correction" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Last year of bias-correction" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # recruitment size distribution option (0: standard way; 1: Tanner crab approach)" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Consider terminal molting (0 = off; 1 = on, post-molt; 2 = on, pre-molt). If on (>0), the calc_stock_recruitment_relationship() isn't called in the procedure" << endl;
-    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Set to 1 to copy growth from males to females)" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 1. First year of recruitment estimation" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 2. Last year of recruitment estimation" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 3. Phase for recruitment estimation" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 4. Phase for recruitment sex-ratio estimation" << endl;
+    gmacs_ctl << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # 5. Initial value for recruitment sex-ratio" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 6. Initial conditions (0 = Unfished, 1 = Steady-state fished, 2 = Free parameters, 3 = Free parameters (revised)), 5 = zero population" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 7. Reference size-class for initial conditons = 3" << endl;
+    gmacs_ctl << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # 8. Lambda (proportion of mature male biomass for SPR reference points)" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 9. Stock-Recruit-Relationship (0 = none, 1 = Beverton-Holt)" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 10. Use years specified to computed average sex ratio in the calculation of average recruitment for reference points (0 = off -i.e. Rec based on End year, 1 = on)" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 11. Years to compute equilibria" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 12. Phase for deviation parameters" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 13. First year of bias-correction" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 14. First full bias-correction" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 15. Last full bias-correction" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 16. Last year of bias-correction" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 17. recruitment size distribution option (0: standard way; 1: Tanner crab approach)" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 18. Consider terminal molting (0 = off; 1 = on, post-molt; 2 = on, pre-molt). If on (>0), the calc_stock_recruitment_relationship() isn't called in the procedure" << endl;
+    gmacs_ctl << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 19. Set to 1 to copy growth from males to females)" << endl;
     gmacs_ctl << endl;
     echoinput << endl << "# Extra controls" << endl;
     itmp = 1;
-    echoinput << model_controls(itmp++) << " # First year of recruitment estimation" << endl;
-    echoinput << model_controls(itmp++) << " # Last year of recruitment estimation" << endl;
-    echoinput << model_controls(itmp++) << " # Phase for recruitment estimation" << endl;
-    echoinput << model_controls(itmp++) << " # Phase for recruitment sex-ratio estimation" << endl;
-    echoinput << model_controls(itmp++) << " # Initial value for recruitment sex-ratio" << endl;
-    echoinput << model_controls(itmp++) << " # Initial conditions (0 = Unfished, 1 = Steady-state fished, 2 = Free parameters, 3 = Free parameters (revised)), 5 = zero population" << endl;
-    echoinput << model_controls(itmp++) << " # Reference size-class for initial conditons = 3" << endl;
-    echoinput << model_controls(itmp++) << " # Lambda (proportion of mature male biomass for SPR reference points)" << endl;
-    echoinput << model_controls(itmp++) << " # Stock-Recruit-Relationship (0 = none, 1 = Beverton-Holt)" << endl;
-    echoinput << model_controls(itmp++) << " # Use years specified to computed average sex ratio in the calculation of average recruitment for reference points (0 = off -i.e. Rec based on End year, 1 = on)" << endl;
-    echoinput << model_controls(itmp++) << " # Years to compute equilibria" << endl;
-    echoinput << model_controls(itmp++) << " # Phase for deviation parameters" << endl;
-    echoinput << model_controls(itmp++) << " # First year of bias-correction" << endl;
-    echoinput << model_controls(itmp++) << " # First full bias-correction" << endl;
-    echoinput << model_controls(itmp++) << " # Last full bias-correction" << endl;
-    echoinput << model_controls(itmp++) << " # Last year of bias-correction" << endl;
-    echoinput << model_controls(itmp++) << " # recruitment size distribution option (0: standard way; 1: Tanner crab approach)" << endl;
-    echoinput << model_controls(itmp++) << " # Consider terminal molting (0 = off; 1 = on, post-molt; 2 = on, pre-molt). If on (>0), the calc_stock_recruitment_relationship() isn't called in the procedure" << endl;
-    echoinput << model_controls(itmp++) << " # Set to 1 to copy growth from males to females)" << endl;
+    echoinput << model_controls(itmp++) << " # 1. First year of recruitment estimation" << endl;
+    echoinput << model_controls(itmp++) << " # 2. Last year of recruitment estimation" << endl;
+    echoinput << model_controls(itmp++) << " # 3. Phase for recruitment estimation" << endl;
+    echoinput << model_controls(itmp++) << " # 4. Phase for recruitment sex-ratio estimation" << endl;
+    echoinput << model_controls(itmp++) << " # 5. Initial value for recruitment sex-ratio" << endl;
+    echoinput << model_controls(itmp++) << " # 6. Initial conditions (0 = Unfished, 1 = Steady-state fished, 2 = Free parameters, 3 = Free parameters (revised)), 5 = zero population" << endl;
+    echoinput << model_controls(itmp++) << " # 7. Reference size-class for initial conditons = 3" << endl;
+    echoinput << model_controls(itmp++) << " # 8. Lambda (proportion of mature male biomass for SPR reference points)" << endl;
+    echoinput << model_controls(itmp++) << " # 9. Stock-Recruit-Relationship (0 = none, 1 = Beverton-Holt)" << endl;
+    echoinput << model_controls(itmp++) << " # 10. Use years specified to computed average sex ratio in the calculation of average recruitment for reference points (0 = off -i.e. Rec based on End year, 1 = on)" << endl;
+    echoinput << model_controls(itmp++) << " # 11. Years to compute equilibria" << endl;
+    echoinput << model_controls(itmp++) << " # 12. Phase for deviation parameters" << endl;
+    echoinput << model_controls(itmp++) << " # 13. First year of bias-correction" << endl;
+    echoinput << model_controls(itmp++) << " # 14. First full bias-correction" << endl;
+    echoinput << model_controls(itmp++) << " # 15. Last full bias-correction" << endl;
+    echoinput << model_controls(itmp++) << " # 16. Last year of bias-correction" << endl;
+    echoinput << model_controls(itmp++) << " # 17. recruitment size distribution option (0: standard way; 1: Tanner crab approach)" << endl;
+    echoinput << model_controls(itmp++) << " # 18. Consider terminal molting (0 = off; 1 = on, post-molt; 2 = on, pre-molt). If on (>0), the calc_stock_recruitment_relationship() isn't called in the procedure" << endl;
+    echoinput << model_controls(itmp++) << " # 19. Set to 1 to copy growth from males to females)" << endl;
     echoinput << endl;
 
     // Default number of parameters
@@ -3545,6 +3548,9 @@ DATA_SECTION
   !!   gmacs_ctl << setw(7) << setfixed() << int(M_controls(b,13)) << endl;
   !!  }
   
+  number baseM; // Base natural mortality value for TCSAM02 scaling purposes
+  !! baseM = 0.23;
+
   ivector isexM(1,nmature*nsex);
   ivector imatM(1,nmature*nsex);
   ivector M_relative(1,nmature*nsex);
@@ -3580,8 +3586,7 @@ DATA_SECTION
    M_mirror_RW      = ivector(column(M_controls,13));
    n_Mpar = 0;   MaxMbreaks = 0;
    for (h=1;h<=nsex;h++)
-    for (m=1;m<=nmature;m++)
-     {
+    for (m=1;m<=nmature;m++){
       int ig = (h-1)*nmature+m;
       isexM(ig) = h;
       imatM(ig) = m;
@@ -3619,23 +3624,20 @@ DATA_SECTION
         } //-- if M_block  
         
         // Environmental link
-        if (M_env_link(ig)!=0) 
-         {
+        if (M_env_link(ig)!=0) {
           if (M_env_link(ig) != 1 && M_env_link(ig) != 2 && M_env_link(ig) != 3) { cout << "Error: Environmental links can only be 1, 2 or 3 -sex*maturity state " << h << " & " << m << endl; exit(1); } 
           if (M_env_var(ig) <= 0 || M_env_var(ig) > NenvIndics) { cout << "Error: Environmental variable outside range - sex*maturity state " << h << " & " << m << endl; exit(1); } 
           if (M_RW_blk(ig) <=0) { cout << "Error: There needs to a block for environment variables - sex*maturity state " << h << " & " << m << endl; exit(1); }
           n_Mpar += N_env_par(M_env_var(ig)); 
-          for (int ienv_par=1;ienv_par<=N_env_par(M_env_var(ig));ienv_par++)
-           {
+          for (int ienv_par=1;ienv_par<=N_env_par(M_env_var(ig));ienv_par++){
             PPnt += 1;
-	    parname1(PPnt) = "M"+anystring+"_env_link"+"_par_"+str(ienv_par);
-	   }
-         }
+            parname1(PPnt) = "M"+anystring+"_env_link"+"_par_"+str(ienv_par);
+          }
+        }
         // Type-specific (knots)
         if (M_type(ig)==1) n_Mpar += 2*M_extra(ig);
         // Random walk
-        if (M_RW(ig)!=0) 
-         {
+        if (M_RW(ig)!=0) {
           n_devvars += 1;
           devpoints(n_devvars,1) = 2; devpoints(n_devvars,2) = ig; devpoints(n_devvars,3) = n_deviations+1;
           if (M_RW_blk(ig) <=0) { cout << "Error: There needs to a block for random walk - sex*maturity state " << h << " & " << m << endl;  exit(1); }
@@ -3645,11 +3647,11 @@ DATA_SECTION
           devpoints(n_devvars,4) = n_deviations; devpoints(n_devvars,5) = M_RW_blk(ig);
           devpoints(n_devvars,6) = blocks(M_RW_blk(ig));
           rdevpoints(n_devvars,1) = M_RW_sigma(ig);
-         }
+        }
         if (M_mirror_RW(ig)<0 || M_mirror_RW(ig)>=ig)  { cout << "Error: random walk mirror pointer out of range - sex*maturity state " << sexes(h) << " & " << m << endl; exit(1); }        
         if (M_mirror_RW(ig) != 0 && (M_block(ig)>0 || M_RW(ig) >0 || M_env_link(ig)>0)) { cout << "Error: mirrow_RW requires no blocks, environmenal links or random walks - sex*maturity state " << h << " & " << m << endl; exit(1); }        
       } //--Mirror 
-    } //--
+    } //--m loop, implied h loop 
     ECHOSTR("after M env_links")
     ECHOSTR(n_deviations)
     ECHOSTR(" ")
@@ -3657,19 +3659,19 @@ DATA_SECTION
 
   imatrix Mbreaks(1,nsex*nmature,1,MaxMbreaks);
  LOC_CALCS
-   if (MaxMbreaks > 0) {
+  if (MaxMbreaks > 0) {
     gmacs_ctl <<"# MaxMbreaks" << endl;
-   } else {
+  } else {
     gmacs_ctl <<"# No MaxMbreaks" << endl;
-   }
-   for (int h=1;h<=nsex;h++)
-    for (int m=1;m<=nmature;m++)
-     {
+  }
+  for (int h=1;h<=nsex;h++){
+    for (int m=1;m<=nmature;m++){
       int ig = (h-1)*nmature+m;
       if (M_size_breakpnts(ig) > 0)
       for (int ii=1;ii<=M_size_breakpnts(ig);ii++) *(ad_comm::global_datafile) >> Mbreaks(ig,ii); 
       for (int ii=1;ii<=M_size_breakpnts(ig);ii++) gmacs_ctl << Mbreaks(ig,ii) << " "; gmacs_ctl << " # sex*maturity state: " << sexes(h) << " & " << m << endl;
-     } 
+    } 
+  }
  END_CALCS   
 
   ivector MToIg(1,n_Mpar);
@@ -3677,24 +3679,23 @@ DATA_SECTION
   ivector MPoint(1,nsex*nmature);
  LOC_CALCS
   {
-   int iq; iq = 0;
-   for (h=1;h<=nsex;h++)
-    for (m=1;m<=nmature;m++)
-     {
-      int ig = (h-1)*nmature+m;
-      if (M_mirror(ig) == 0)
-       {
-        iq +=1; MToIg(iq) = ig; MType(iq) = 0; MPoint(ig) = iq;
-        if (M_size_breakpnts(ig)>0)
-         for (int j=1;j<=M_size_breakpnts(ig);j++) { iq += 1; MToIg(iq) = ig; MType(iq) = 0; }
-        if (M_type(ig)>0)
-         for (int j=1;j<=2*M_extra(ig);j++) { iq += 1; MToIg(iq) = ig; MType(iq) = 0; }
-        if (M_block(ig)>0) 
-         for (int j=1;j<=blocks(M_block(ig));j++) { iq += 1; MToIg(iq) = ig; MType(iq) = 0; }
-        if (M_env_link(ig)!=0)
-         { iq += 1; MToIg(iq) = ig; MType(iq) = 1; }
-       } 
-      }
+    int iq; iq = 0;
+    for (h=1;h<=nsex;h++){
+      for (m=1;m<=nmature;m++){
+        int ig = (h-1)*nmature+m;
+        if (M_mirror(ig) == 0){
+          iq +=1; MToIg(iq) = ig; MType(iq) = 0; MPoint(ig) = iq;
+          if (M_size_breakpnts(ig)>0)
+          for (int j=1;j<=M_size_breakpnts(ig);j++) { iq += 1; MToIg(iq) = ig; MType(iq) = 0; }
+          if (M_type(ig)>0)
+          for (int j=1;j<=2*M_extra(ig);j++) { iq += 1; MToIg(iq) = ig; MType(iq) = 0; }
+          if (M_block(ig)>0) 
+          for (int j=1;j<=blocks(M_block(ig));j++) { iq += 1; MToIg(iq) = ig; MType(iq) = 0; }
+          if (M_env_link(ig)!=0)
+          { iq += 1; MToIg(iq) = ig; MType(iq) = 1; }
+        } 
+      } //--m loop
+    } //--h loop
     ECHO(MToIg);
     ECHO(MType);
   }
@@ -6583,6 +6584,7 @@ FUNCTION initialize_model_parameters
                               M_size_breakpnts(ig), M_block(ig), M_block_fn(ig), 
                               M_env_link(ig), M_env_var(ig), 
                               M_extra(ig),M_RW(ig), M_RW_blk(ig), n_Mpar, MToIg, M_pars_est); 
+        if (flg_TannerM > 0) M(h,m) *= baseM; //-- M(h,m) above is mutliplicatively relative to baseM
         if (M_mirror_RW(ig) > 0){
           int h2 = isex(M_mirror_RW(ig)); int m2 =imature(M_mirror_RW(ig));
           dvar_vector Mmult = elem_div(M(h,m,syr-1),M(h2,m2,syr-1));
@@ -8291,7 +8293,7 @@ FUNCTION calc_recruitment_size_distribution
   rec_sdd.initialize();
   for ( int h=1; h <=nsex; h++){
     ralpha = ra(h) / rbeta(h);
-    if (recZ_flag==0){
+    if (flg_RecZ==0){
       //--standard GMACS approach
       for ( int l = 1; l <= nclass+1; l++ )  x(l) = cumd_gamma(size_breaks(l) / rbeta(h), ralpha);
       rec_sdd(h) = first_difference(x);
@@ -8313,7 +8315,7 @@ FUNCTION calc_recruitment_size_distribution
     if ((verbose>3)&&(NfunCall<2)){
       cout<<"In calc_recruitment_size_distribution for sex "<<h<<endl;
       cout<<"ra, rbeta = "<<ra(h)<<" "<<rbeta(h)<<endl;
-      if (recZ_flag==0) cout<<"x = "<<x<<endl;
+      if (flg_RecZ==0) cout<<"x = "<<x<<endl;
       cout<<"rec_sdd = "<<rec_sdd(h)<<endl;
       if (std::isnan(value(sum(rec_sdd(h))))) exit(-1);
     }
@@ -13460,6 +13462,7 @@ FUNCTION void calc_spr_reference_points2(const int DoProfile)
     // BMSY is the mean SSB over a set of years
     Bmsy = mean(calc_ssb()(spr_syr,spr_nyr));
     Fmsy = OFLgamma * M_pars_est(1);
+    if (flg_TannerM) Fmsy *= baseM;
     for (int k=1;k<=nfleet;k++) log_fimpbar(k) = log(Fave(k));
     
     // Normalize fmsy for Tier 4
@@ -17027,25 +17030,25 @@ FUNCTION WriteFiles
   OutInpFile1 << "##  OTHER  CONTROLS" << endl;
   OutInpFile1 << "##  ------------------------------------------------------------------------------------ ##" << endl;
   int itmp = 1;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # First year of recruitment estimation" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Last year of recruitment estimation" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Phase for recruitment estimation" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Phase for recruitment sex-ratio estimation" << endl;
-  OutInpFile1 << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # Initial value for recruitment sex-ratio" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Initial conditions (0 = Unfished, 1 = Steady-state fished, 2 = Free parameters, 3 = Free parameters (revised))" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # ILambda (proportion of mature male biomass for SPR reference points)" << endl;
-  OutInpFile1 << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # Lambda (proportion of mature male biomass for SPR reference points)" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Stock-Recruit-Relationship (0 = none, 1 = Beverton-Holt)" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Use years specified to computed average sex ratio in the calculation of average recruitment for reference points (0 = off -i.e. Rec based on End year, 1 = on)" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Years to compute equilibria" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Phase for deviation parameters" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # First year of bias-correction" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # First full bias-correction" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Last full bias-correction" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Last year of bias-correction" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # recruitment size distribution option (0: standard way; 1: Tanner crab approach)" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Consider terminal molting (0 = off; 1 = on, post-molt; 2 = on, pre-molt). If on (>0), the calc_stock_recruitment_relationship() isn't called in the procedure" << endl;
-  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # Set to 1 to copy growth from males to females)" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 1. First year of recruitment estimation" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 2. Last year of recruitment estimation" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 3. Phase for recruitment estimation" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 4. Phase for recruitment sex-ratio estimation" << endl;
+  OutInpFile1 << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # 5. Initial value for recruitment sex-ratio" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 6. Initial conditions (0 = Unfished, 1 = Steady-state fished, 2 = Free parameters, 3 = Free parameters (revised))" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 7. ILambda (proportion of mature male biomass for SPR reference points)" << endl;
+  OutInpFile1 << setw(4) << setprecision(2) << setfixed()<< model_controls(itmp++) << " # 8. Lambda (proportion of mature male biomass for SPR reference points)" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 9. Stock-Recruit-Relationship (0 = none, 1 = Beverton-Holt)" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 10. Use years specified to computed average sex ratio in the calculation of average recruitment for reference points (0 = off -i.e. Rec based on End year, 1 = on)" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 11. Years to compute equilibria" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 12. Phase for deviation parameters" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 13. First year of bias-correction" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 14. First full bias-correction" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 15. Last full bias-correction" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 16. Last year of bias-correction" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 17. recruitment size distribution option (0: standard way; 1: Tanner crab approach)" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 18. Consider terminal molting (0 = off; 1 = on, post-molt; 2 = on, pre-molt). If on (>0), the calc_stock_recruitment_relationship() isn't called in the procedure" << endl;
+  OutInpFile1 << setw(4) << setfixed()<< int(model_controls(itmp++)) << " # 19. Set to 1 to copy growth from males to females)" << endl;
   OutInpFile1 << endl;
  
   //AEP
@@ -19073,7 +19076,12 @@ FINAL_SECTION
 //                    then converted to arithmetic scale. Sex-specific smoothing enalties can be applied to the parameters (logit- or 
 //                    arithmetic-scale) using Penalty_empahasis coeffecients 3 and 4 (formerly unused, so this does not require a change to 
 //                    the ctl file) to scale the penalties computed as squared second differences of the estimated parameters.
-
+// 2026-12-16 ** WTS. Renamed recZ_flag to flg_RecZ. Added flg_TannerM to indicate Tanner M parameterization. 
+//                    Currently keyed to flg_RecZ but TODO to add to model_controls.
+//                    Added baseM = 0.23 as base M to use when flg_TannerM is implemented. In this case, M_pars should be 
+//                    specified such that M(h,m) as calculated by the function timevarparM is a multiplier on baseM. After 
+//                    calculating M(h,m) using timevarparM, it is immediately scaled multiplicatively by baseM.
+//                    Corrected writing out spr_Prop_syr and spr_Prop_nyr values when doing a retrospective run.
 // To-do list
 // 1 - revise size of log_vn vector (estimated multinomial sample sizes). currently it's = max(iCompAggregator), but it possibly makes more sense 
 //     to have it equal the number of aggregated size comps
