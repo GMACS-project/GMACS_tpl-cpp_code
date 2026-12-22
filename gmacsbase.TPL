@@ -108,7 +108,7 @@
 // ************************************************************************************ //
 DATA_SECTION
 
-  !! TheHeader = adstring("## GMACS Version 3.00.04; ** WTS **; Compiled 2026-12-16");
+  !! TheHeader = adstring("## GMACS Version 3.00.05; ** WTS **; Compiled 2026-12-22");
 
  LOCAL_CALCS
   int opt,on;
@@ -737,10 +737,14 @@ DATA_SECTION
 
   int Nyears;
   !! Nyears =(nyrRetro-syr+1);          //--number of model year adjusted for retrospective peels
+  !! Nyears = (nyr-syr+1);     //--20261216: number of model year NOT adjusted for retrospective peels
   int Nyears2;
   !! Nyears2 =(nyrRetro+1-syr+1);       //--number of model years + 1, adjusted for retrospective peels
+  !! Nyears2 = (nyr+1-syr+1);  //--20261216: number of model years + 1, NOT adjusted for retrospective peels
   int Nyears4;
   !! Nyears4 =(nyrRetro+numPrj+1-syr+1); //--number of model years + 1, adjusted for retrospective peels and projections
+  //--TODO: evaluate whether previous or next line should be correct
+  !! Nyears4 = (nyr+numPrj+1-syr+1); //--20261216: number of model years + 1, NOT adjusted for retrospective peels and projections
 
 
   // Determine "group" size and set up index pointers
@@ -1023,11 +1027,11 @@ DATA_SECTION
   // Note that there are a number of combinations which require an F to be estimated.
   ivector nFparams(1,nfleet);                     ///> The number of deviations required for each fleet, by fleet
   ivector nYparams(1,nfleet);                     ///> The number of deviations for female Fs, by fleet
-  3darray fhit(syr,nyrRetro,1,nseason,1,nfleet);  ///> set to 1 for present; 0 for absent to indicate catch and/OR effort
-  3darray yhit(syr,nyrRetro,1,nseason,1,nfleet);  ///> set to 1 for present; 0 for absent to indicate catch and/OR effort for females
-  3darray cfhit(syr,nyrRetro,1,nseason,1,nfleet); ///> 0 if catch is absent; > 0 if catch is present (regardless of effort)
-  3darray cyhit(syr,nyrRetro,1,nseason,1,nfleet); ///> 0 if catch is absent; > 0 if catch is present  (regardless of effort) for females
-  matrix dmr(syr,nyrRetro,1,nfleet);              ///> discard mortality - has to be the same for all catch series for each fleet
+  3darray fhit(syr,nyr,1,nseason,1,nfleet);  ///> set to 1 for present; 0 for absent to indicate catch and/OR effort
+  3darray yhit(syr,nyr,1,nseason,1,nfleet);  ///> set to 1 for present; 0 for absent to indicate catch and/OR effort for females
+  3darray cfhit(syr,nyr,1,nseason,1,nfleet); ///> 0 if catch is absent; > 0 if catch is present (regardless of effort)
+  3darray cyhit(syr,nyr,1,nseason,1,nfleet); ///> 0 if catch is absent; > 0 if catch is present  (regardless of effort) for females
+  matrix dmr(syr,nyr,1,nfleet);              ///> discard mortality - has to be the same for all catch series for each fleet
   matrix fhitfut(1,nseason,1,nfleet);             ///> set to 1 for present in any year; 0 for absent
 
  LOC_CALCS
@@ -1043,7 +1047,7 @@ DATA_SECTION
     echoinput<<"catchDF (k) = "<<k<<endl;
     for ( int i = 1; i <= nCatchRows(k); i++ ){
       int y = dCatchData(k)(i,1);                          ///> year
-      if (y <= nyrRetro && y >= syr){
+      if (y <= nyr && y >= syr){ //20261216: was nyrRetro
         int j = dCatchData(k)(i,2);                          ///> season
         int g = dCatchData(k)(i,3);                          ///> fleet
         int h = dCatchData(k)(i,4);                          ///> sex
@@ -1064,6 +1068,7 @@ DATA_SECTION
               nFparams(g) ++;  //--increment number of F parameters when catch is reported (i.e., non-zero)
             }
           } else nFparams(g) ++;                    //--increment number of F parameters regardless of reported catch
+          echoinput << "  nFparams(g) = " << nFparams(g) << endl;
           dmr(y,g) = catch_dm(k)(i);//TODO: presumably dmr could depend on season and sex, as well as year and gear/fleet
         }
         if ( (!yhit(y,j,g)) && (h == 2) ){
@@ -1074,6 +1079,7 @@ DATA_SECTION
               nYparams(g) ++;  //--increment number of Y parameters when catch is reported (i.e., non-zero)
             }
           } else nYparams(g) ++;
+          echoinput << "  nYparams(g) = " << nYparams(g) << endl;
           dmr(y,g) = catch_dm(k)(i);
         }
       }//--in year range
@@ -1135,7 +1141,7 @@ DATA_SECTION
   dCatchData_out.initialize();
   obs_catch_out.initialize();
   for ( int k = 1; k <= nCatchDF; k++ )
-   for ( int i = syr; i <= nyrRetro; i++ )
+   for ( int i = syr; i <= nyr; i++ ) //--20261216: was nyrRetro
     {
      dCatchData_out(k,i,1) = i; // Year
      int j = 1;
@@ -1294,7 +1300,7 @@ DATA_SECTION
   tmpRAI_ids(1,2) = 1;
   for (int irow=1;irow<=nSurveyRows; irow++){
     int iyr = dSurveyData(irow,1);
-    if ((syr <= iyr)&&(( iyr <= nyrRetro) || ((iyr == nyrRetro+1) && (dSurveyData(irow,2) == 1)))){
+    if ((syr <= iyr)&&(( iyr <= nyr) || ((iyr == nyrRetro+1) && (dSurveyData(irow,2) == 1)))){ //--20261216: was nyrRetro
      gmacs_data << "# " << irow << " " << (int) dSurveyData(irow,0) << " ";
      gmacs_data << (int) dSurveyData(irow,1) << " ";//year
      gmacs_data << (int) dSurveyData(irow,2) << " ";//season
@@ -1454,9 +1460,9 @@ DATA_SECTION
   float testtotal;
   for (int irow=1;irow<=nSizeComps_in; irow++)
    for (int jrow=1;jrow<=nSizeCompRows_in(irow);jrow++)
-    if ( ((d3_SizeComps_in(irow,jrow,-7) <= nyrRetro) || (d3_SizeComps_in(irow,jrow,-7) == nyrRetro+1 && d3_SizeComps_in(irow,jrow,-6) == 1)) 
-           && d3_SizeComps_in(irow,jrow,-7) >= syr)
-     {
+    if ( ((d3_SizeComps_in(irow,jrow,-7) <= nyr) || 
+          (d3_SizeComps_in(irow,jrow,-7) == nyr+1 && d3_SizeComps_in(irow,jrow,-6) == 1)) &&
+          d3_SizeComps_in(irow,jrow,-7) >= syr){  //--20261216: was nyrRetro
       if (fmtZCs_in>0) gmacs_data << "# ";
       gmacs_data << d3_SizeComps_in(irow,jrow) << " ";
       anystring = "# " + fleetname(d3_SizeComps_in(irow,jrow,-5));
@@ -1992,7 +1998,7 @@ DATA_SECTION
   init_int prj_futRec_syr;
   init_int prj_futRec_nyr;
   !! if (prj_futRec_syr < syr) { cout << "First year for generating recruitment must be syr or later: STOPPING" << endl; exit(1); }
-  !! if (prj_futRec_nyr > nyrRetro) prj_futRec_nyr = nyrRetro;
+  !! if (prj_futRec_nyr > nyrRetro) prj_futRec_nyr = nyrRetro; //--20261216: thinbk this is fine for retro revision
   !! if (prj_futRec_nyr > nyrRetro)       { cout << "Last year for generating recruitment must be nyr or earlier: STOPPING" << endl; exit(1); }
   !! if (prj_futRec_nyr < prj_futRec_syr) { cout << "Last year for generating recruitment must be later than the first year" << endl; exit(1); }
   !! WRITEPRJ(prj_age_at_rec);
@@ -2118,20 +2124,19 @@ DATA_SECTION
   !! gmacs_ctl << "# The blocks" << endl;
   !! echoinput << "# The blocks" << endl;
   3darray blocklimits(0,nblocks,0,maxblocks,1,2);
-  !! blocklimits(0,0,1) = syr; blocklimits(0,0,2) = nyrRetro;
-  !! for (int ii=1;ii<=nblocks;ii++) 
-  !!  {
+  !! blocklimits(0,0,1) = syr; blocklimits(0,0,2) = nyr; //--20261216: was nyrRetro
+  !! for (int ii=1;ii<=nblocks;ii++) {
   !!   gmacs_ctl << "#Block " << ii << ": "<< endl;
-  !!   for (int j=1;j<=blocks(ii);j++)
-  !!    {
+  !!   for (int j=1;j<=blocks(ii);j++){
   !!     *(ad_comm::global_datafile) >> blocklimits(ii,j,1) ;
-  !!     *(ad_comm::global_datafile) >> blocklimits(ii,j,2); if (blocklimits(ii,j,2)==0) blocklimits(ii,j,2) = nyrRetro+numPrj; 
-  !!     if (blocklimits(ii,j,2)> nyrRetro+numPrj) cout << "Warning - the end of block " << ii << " exceeds nyrRetro+numPrj" << endl;
+  !!     *(ad_comm::global_datafile) >> blocklimits(ii,j,2); 
+  !!     if (blocklimits(ii,j,2)==0) blocklimits(ii,j,2) = nyr+numPrj; //--20261216: was nyrRetro+numPrj
+  !!     if (blocklimits(ii,j,2)> nyr+numPrj) cout << "Warning - the end of block " << ii << " exceeds nyr+numPrj" << endl; //--20261216: was nyrRetro
   !!     echoinput << blocklimits(ii,j,1) << " " << blocklimits(ii,j,2) << " # block_group_"<< ii << "_block_" << j << endl;
   !!     gmacs_ctl << blocklimits(ii,j,1) << " " << blocklimits(ii,j,2) << " # block_group_"<< ii << "_block_" << j << endl;
-  !!    }
-  !!    blocklimits(ii,0,1) = syr; blocklimits(ii,0,2) = blocklimits(ii,1,1)-1;
-  //!!    gmacs_ctl << endl; echoinput << endl;  
+  !!   }
+  !!   blocklimits(ii,0,1) = syr; blocklimits(ii,0,2) = blocklimits(ii,1,1)-1;
+  //!!   gmacs_ctl << endl; echoinput << endl;  
   !!  }
   !! ECHO(nblocks);
   !! ECHO(blocks);
@@ -2164,7 +2169,7 @@ DATA_SECTION
   !! max_env_vars = max(Env_link_nums);
   !! Num_env_vars = sum(Env_link_nums);
   3darray Env_specs(1,n_env_treat+1,1,max_env_vars+1,1,5);
-  matrix Env_vars_used(syr,nyr+numPrj,1,Num_env_vars+1);
+  matrix Env_vars_used(syr,nyr+numPrj,1,Num_env_vars+1);   //--20261216: original, not changed with nyrRetro revision!!
   int Env_point;
   number ave_env_scale;
   number sd_env_scale;
@@ -2227,47 +2232,46 @@ DATA_SECTION
   !! ECHOSTR(" * General controls");
   init_vector model_controls(1,19);
   !! cout << model_controls << endl;
-  int rdv_syr;                                             ///> First year of rec devs estimates
-  int rdv_eyr;                                             ///> Last year of rec devs estimates
-  int rdv_phz;                                             ///> Estimated rec_dev phase
-  int bInitializeUnfished;                                 ///> Flag to initialize population size structure
-  int Refclass;                                            ///> Reference class for calculation of initial conditions
-  int bSteadyState;                                        ///> Variable to store option related to initial state
-  number spr_lambda;                                       ///> Proportion of mature male biomass for MMB
-  int nSRR_flag;                                           ///> if nSRR_flag == 1 then use a Beverton-Holt model to compute the recruitment deviations for minimization.
-  int rec_prop_phz;                                        ///> Phase for sex ratios
-  int ntheta;                                              ///> Number of theta parameters
-  number init_sex_ratio;                                   ///> Sex ratio input
-  int BRP_rec_sexR;                                        ///> Way average recruitment for reference points is calculated (0= used the End year - 1=Use an average sex ratio) 
-  int NyrEquil;                                            ///> Number of years to project when computing equilbria
-  int devParPhase;                                         ///> Phase for the deviation parameters 
-  int bias1;                                               ///> First year of bias-correction
-  int bias2;                                               ///> First full bias-correction
-  int bias3;                                               ///> Last full bias-correction
-  int bias4;                                               ///> Last year of bias-correction
-  int flg_RecZ;                                           ///> recruitment size distribution option (0: standard way; 1: Tanner crab approach)
-  int Term_molt;                                           ///> Consider terminal molting?
-  int IsTyler;                                             ///> Kluge for "2 area" model
-  int flg_TannerM;                                         ///> Flag for Tanner M paramterization(0 = off; 1 = on; curently keyed to flg_RecZ. TODO: add as additional model_control input)
+  int rdv_syr;               ///> 1. First year of rec devs estimates
+  int rdv_eyr;                ///> 2. Last year of rec devs estimates
+  int rdv_phz;                ///> 3. Estimated rec_dev phase
+  int rec_prop_phz;           ///> 4. Phase for sex ratios
+  number init_sex_ratio;      ///> 5. Sex ratio input
+  int bInitializeUnfished;    ///> 6. Flag to initialize population size structure
+  int Refclass;               ///> 7. Reference class for calculation of initial conditions
+  int bSteadyState;           ///> Variable to store option related to initial state
+  number spr_lambda;          ///> 8. Proportion of mature male biomass for MMB
+  int nSRR_flag;              ///> 9. if nSRR_flag == 1 then use a Beverton-Holt model to compute the recruitment deviations for minimization.
+  int BRP_rec_sexR;           ///> 10. Way average recruitment for reference points is calculated (0= used the End year - 1=Use an average sex ratio) 
+  int NyrEquil;               ///> 11. Number of years to project when computing equilbria
+  int devParPhase;            ///> 12. Phase for the deviation parameters 
+  int bias1;                  ///> 13. First year of bias-correction
+  int bias2;                  ///> 14. First full bias-correction
+  int bias3;                  ///> 15. Last full bias-correction
+  int bias4;                  ///> 16. Last year of bias-correction
+  int flg_RecZ;               ///> 17. recruitment size distribution option (0: standard way; 1: Tanner crab approach)
+  int Term_molt;              ///> 18. Consider terminal molting?
+  int IsTyler;                ///> 19. Kluge for "2 area" model
+
+  int flg_TannerM;          //==Flag for Tanner M paramterization(0 = off; 1 = on; curently keyed to flg_RecZ. TODO: add as additional model_control input)
+  int ntheta;               //--Number of theta parameters
   vector Rec_bias(syr,nyr);
  
  LOCAL_CALCS
   {
     int itmp = 1;
-    rdv_syr             = int(model_controls(itmp++));
+    rdv_syr = int(model_controls(itmp++));
     if (rdv_syr == 0) rdv_syr = syr;                         ///> Default value for start year
     echoinput << "Start recruitment year: " << rdv_syr << "  " << model_controls(itmp-1) << "  itmp: " << itmp << endl;
-    if ( rdv_syr < syr )
-    {
+    rdv_eyr = int(model_controls(itmp++)); 
+    echoinput << "End recruitment year  : " << rdv_eyr << "  " << model_controls(itmp-1) << "  itmp: " << itmp << endl;
+    if ( rdv_syr < syr ){
       cout << "Error: recruitment cannot be estimated before start year" << endl;//NOTE: could set phases to -1
       echoinput << "Error: recruitment cannot be estimated before start year" << endl;//NOTE: could set phases to -1
       gmacs_ctl << "Error: recruitment cannot be estimated before start year" << endl;//NOTE: could set phases to -1
       exit(1);
     }
-    echoinput << "End recruitment year (before retro adjustment): " << model_controls(itmp) << "  itmp: " << itmp << endl;
-    model_controls(itmp++) -= numPeels; // (nyr-nyrRetro); //--just subtracting numPeels, the actual number of retrospective peels
-    echoinput << "End recruitment year (after retro adjustment): " << model_controls(itmp-1) << "  numPeels: " << numPeels << endl;
-    rdv_eyr                 = int(model_controls(itmp-1)); 
+    //--20261216: was: model_controls(itmp++) -= numPeels; // (nyr-nyrRetro); //--just subtracting numPeels, the actual number of retrospective peels
     if ( rdv_eyr < rdv_syr ){
       cout << "Error: end recruitment year must be AFTER start recruitment year" << endl;
       echoinput << "Error: end recruitment year must be AFTER start recruitment year" << endl;
@@ -2280,7 +2284,7 @@ DATA_SECTION
       gmacs_ctl << "Error: recruitment cannot be estimated after end year" << endl;//NOTE: could set phases to -1
       exit(1);
     }
-    rdv_phz             = int(model_controls(itmp++));
+    rdv_phz      = int(model_controls(itmp++));
     rec_prop_phz = int(model_controls(itmp++));
     if (nsex==1) rec_prop_phz = -1; //--can't estimate sex-specific recruitment proportion if only one sex
     init_sex_ratio = model_controls(itmp++);
@@ -2314,7 +2318,7 @@ DATA_SECTION
       exit(1);
     }
     
-    for (int Iy=syr;Iy<=nyr;Iy++){
+    for (int Iy=syr;Iy<=nyr;Iy++){  //--20261216: original, not changed for retro revision
       if (Iy <= bias1){
         Rec_bias(Iy) = 0;
       } else if (Iy <= bias2) {
@@ -2375,7 +2379,10 @@ DATA_SECTION
     echoinput << endl;
 
     // Default number of parameters
-    ntheta = 3 + 2*nsex + 3;
+    //--log(R0), log(Rinitial), log(Rbar), 
+    //--recruitment parameters eachfor males and females, 
+    //--log(SigmaR), Steepness, Rho
+    ntheta = 3 + 2*nsex + 3; 
     
     int Jpnt;
     int Kpnt;
@@ -2464,7 +2471,8 @@ DATA_SECTION
 
   // Storage by year
   matrix Tpar_control(1,1000,1,15);
-  imatrix TtoIG(1,1000,1,4);
+  imatrix TtoIG(1,1000,1,4);  //20261217: column 4 previously unused; now indicates block group index
+  ivector T_block_start(1,1000);
 
   int n_Tpar;
   ivector nparTs(1,ntheta)
@@ -2484,13 +2492,14 @@ DATA_SECTION
     n_Tpar = 0;
     int n_Tpar2 = 0; int h = 0; int iblock = 0;
     ThetaPnt.initialize();
+    T_block_start = syr;
     int ExtraStuff = 0;
     gmacs_ctl << endl;
     echoinput << endl;
     gmacs_ctl << "# MAIN PARS:  Initial  Lower_bound  Upper_bound Prior_type     Prior_1      Prior_2  Phase  Block Blk_fn  Env_L Env_vr     RW RW_Blk RW_Sigma" << endl;
     for (int ig = 1;ig<=ntheta;ig++){
       int ipnt3 = Nyears4*(ig-1);
-      for (int iyr=syr;iyr<=nyrRetro+numPrj+1;iyr++){
+      for (int iyr=syr;iyr<=nyr+numPrj+1;iyr++){ //--20261216: was nyrRetro+numPrj+1
         //--ipnt3 is index into ig
         ThetaPnt(ipnt3+iyr-syr+1,nclass+2) = ig; //--ig
         ThetaPnt(ipnt3+iyr-syr+1,nclass+3) = 0;  //--sex
@@ -2502,18 +2511,30 @@ DATA_SECTION
       TtoIG(n_Tpar,1) = ig; //--index identifying sel/ret, sex, and fleet
       TtoIG(n_Tpar,2) = ig; //--parameter index
       TtoIG(n_Tpar,3) = 1;  //--prior type
+      TtoIG(n_Tpar,4) = T_block(ig);  //--block group index (new 20261217)
       iblock = 1;
       for (int ii=1;ii<=14;ii++) *(ad_comm::global_datafile) >> Tpar_control(n_Tpar,ii);
       anystring = parname1(ig);
          
       gmacs_ctl << "         "; 
-      for (int ii=1;ii<=3;ii++) gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";
+      for (int ii=1;ii<=3;ii++) {
+        gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";
+      }
       gmacs_ctl << setw(10) << setfixed() << int(Tpar_control(n_Tpar,4)) << " ";
-      for (int ii=5;ii<=6;ii++) gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";
-      for (int ii=7;ii<=13;ii++) gmacs_ctl << setw(6) << setfixed() << int(Tpar_control(n_Tpar,ii)) << " ";
+      for (int ii=5;ii<=6;ii++) {
+        gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";
+      }
+      for (int ii=7;ii<=13;ii++) {
+        gmacs_ctl << setw(6) << setfixed() << int(Tpar_control(n_Tpar,ii)) << " ";
+      }
       gmacs_ctl << setw(8) << setprecision(4) << setfixed() << Tpar_control(n_Tpar,14) << " # " << anystring; gmacs_ctl << endl;
-      for (int ii=1;ii<=14;ii++) echoinput << Tpar_control(n_Tpar,ii) << " "; echoinput << "# " << anystring << endl;
-      if (int(Tpar_control(n_Tpar,8)) > 0 || int(Tpar_control(n_Tpar,10)) > 0 || int(Tpar_control(n_Tpar,12)) > 0) ExtraStuff = 1;
+      for (int ii=1;ii<=14;ii++) {
+        echoinput << Tpar_control(n_Tpar,ii) << " ";
+      }
+      echoinput << "# " << anystring << endl;
+      if (int(Tpar_control(n_Tpar,8))  > 0 || 
+          int(Tpar_control(n_Tpar,10)) > 0 || 
+          int(Tpar_control(n_Tpar,12)) > 0) ExtraStuff = 1;
       
       T_block(ig)    = int(Tpar_control(n_Tpar, 8));
       T_block_fn(ig) = int(Tpar_control(n_Tpar, 9));
@@ -2522,6 +2543,7 @@ DATA_SECTION
       T_RW(ig)       = int(Tpar_control(n_Tpar,12));
       T_RW_blk(ig)   = int(Tpar_control(n_Tpar,13));
       T_RW_sigma(ig) =     Tpar_control(n_Tpar,14);
+
     }//--ig loop
     
     if (ExtraStuff==1) {
@@ -2533,121 +2555,127 @@ DATA_SECTION
     //  for (int ipar=1; ipar<=ntheta;ipar++)  { ThetaPnt(ipnt3+iyr-syr+1,ipar) = n_Tpar2+ipar; ThetaPnt(ipnt3+iyr-syr+1,nclass+7+ipar) = n_Tpar2+ipar; }
     // }
     for (int ig = 1;ig<=ntheta;ig++) {
-     // Are there blocks
-     int ipnt3 = Nyears4*(ig-1);
-     ECHO(ig)
-     int jpar = n_Tpar2+ig;  //NOTE: n_Tpar2 is always 0 (2026-03-09)
-     int IgBlock      = int(Tpar_control(jpar, 8));
-     int IgBlockFn    = int(Tpar_control(jpar, 9));
-     int IgEnvLink    = int(Tpar_control(jpar,10));
-     int IgEnvLinkVar = int(Tpar_control(jpar,11));
-     int IgRW         = int(Tpar_control(jpar,12));
-     int IgRWBlock    = int(Tpar_control(jpar,13));
-     float SigmaRW    =     Tpar_control(jpar,14);
+      // Are there blocks
+      int ipnt3 = Nyears4*(ig-1);
+      ECHO(ig)
+      int jpar = n_Tpar2+ig;  //NOTE: n_Tpar2 is always 0 (2026-03-09)
+      int IgBlock      = int(Tpar_control(jpar, 8));
+      int IgBlockFn    = int(Tpar_control(jpar, 9));
+      int IgEnvLink    = int(Tpar_control(jpar,10));
+      int IgEnvLinkVar = int(Tpar_control(jpar,11));
+      int IgRW         = int(Tpar_control(jpar,12));
+      int IgRWBlock    = int(Tpar_control(jpar,13));
+      float SigmaRW    =     Tpar_control(jpar,14);
      
-     if (IgBlock !=0){
-       // Environmental link
-       if ((IgEnvLink!=0) || (IgRW!=0))      
-        { cout << "Error: you can't have an environmental linkage with blocks and RWs at the same time - Theta parameter " << ig << endl; exit(1); } 
-       if ((IgBlock<0) || (IgBlock>nblocks)) 
-        { cout << "Error: block out of range - Theta parameter" << ig << endl; exit(1); }        
-       if ((IgBlockFn<0) || (IgBlockFn>1))   
-        { cout << "Error: block_fn out of range - Theta parameter " << ig << endl; exit(1); }    
-       for (int kpar=1;kpar<=blocks(IgBlock);kpar++){
-        iblock = kpar + 1;
-        n_Tpar += 1;
-        TtoIG(n_Tpar,1) = ig;
-        TtoIG(n_Tpar,2) = ig;
-        TtoIG(n_Tpar,3) = 1;   //--WTS (2026-03-09): was "TtoIG(n_Tpar,3) = 0;" but that indicates need to take ln-transformTtoIG
-        for (int ii=1;ii<=7;ii++) *(ad_comm::global_datafile) >> Tpar_control(n_Tpar,ii); *(ad_comm::global_datafile) >> Tpar_control(n_Tpar,15);
-        for (int iyr=blocklimits(IgBlock,kpar,1);iyr<=blocklimits(IgBlock,kpar,2);iyr++)
-          { ThetaPnt(iyr-syr+1,ig) = n_Tpar; ThetaPnt(iyr-syr+1,nclass+7+ig) = n_Tpar; }
-        anystring = parname1(ig);
-        anystring += "_block_group_"+str(IgBlock)+"_block_"+str(kpar); 
+      if (IgBlock !=0){
+        // Environmental link
+        if ((IgEnvLink!=0) || (IgRW!=0))      
+          { cout << "Error: you can't have an environmental linkage with blocks and RWs at the same time - Theta parameter " << ig << endl; exit(1); } 
+        if ((IgBlock<0) || (IgBlock>nblocks)) 
+          { cout << "Error: block out of range - Theta parameter" << ig << endl; exit(1); }        
+        if ((IgBlockFn<0) || (IgBlockFn>1))   
+          { cout << "Error: block_fn out of range - Theta parameter " << ig << endl; exit(1); }    
+        for (int kpar=1;kpar<=blocks(IgBlock);kpar++){
+          iblock = kpar + 1;
+          n_Tpar += 1;
+          T_block_start(n_Tpar) = int(blocklimits(IgBlock,kpar,1));
+          TtoIG(n_Tpar,1) = ig;
+          TtoIG(n_Tpar,2) = ig;
+          TtoIG(n_Tpar,3) = 1;   //--WTS (2026-03-09): was "TtoIG(n_Tpar,3) = 0;" but that indicates need to take ln-transformTtoIG
+          TtoIG(n_Tpar,4) = iblock;  //--block group index (new 20261217)
+          for (int ii=1;ii<=7;ii++) {
+            *(ad_comm::global_datafile) >> Tpar_control(n_Tpar,ii); 
+          }
+          *(ad_comm::global_datafile) >> Tpar_control(n_Tpar,15);
+          for (int iyr=blocklimits(IgBlock,kpar,1);iyr<=blocklimits(IgBlock,kpar,2);iyr++){
+            ThetaPnt(iyr-syr+1,ig) = n_Tpar; 
+            ThetaPnt(iyr-syr+1,nclass+7+ig) = n_Tpar; 
+          }
+          anystring = parname1(ig);
+          anystring += "_block_group_"+str(IgBlock)+"_block_"+str(kpar); 
   
-        gmacs_ctl << "         "; 
-        for (int ii=1;ii<=3;ii++) {gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";}
-        gmacs_ctl << setw(10) << setfixed() << int(Tpar_control(n_Tpar,4)) << " ";
-        for (int ii=5;ii<=6;ii++) {gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";}
-        for (int ii=7;ii<=8;ii++) {gmacs_ctl << setw(6) << setfixed() << int(Tpar_control(n_Tpar,ii)) << " ";}
-        gmacs_ctl << "# " << anystring; gmacs_ctl << endl;
-        for (int ii=1;ii<=7;ii++) {echoinput << Tpar_control(n_Tpar,ii) << " ";} echoinput << Tpar_control(n_Tpar,15) << " # " << anystring << endl;
-        parname1(PPnt+1) += anystring;
-        PPnt += 1;
-       } //-- kpar  loop
+          gmacs_ctl << "         "; 
+          for (int ii=1;ii<=3;ii++) {gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";}
+          gmacs_ctl << setw(10) << setfixed() << int(Tpar_control(n_Tpar,4)) << " ";
+          for (int ii=5;ii<=6;ii++) {gmacs_ctl << setw(12) << setprecision(6) << setfixed() << Tpar_control(n_Tpar,ii) << " ";}
+          for (int ii=7;ii<=8;ii++) {gmacs_ctl << setw(6) << setfixed() << int(Tpar_control(n_Tpar,ii)) << " ";}
+          gmacs_ctl << "# " << anystring; gmacs_ctl << endl;
+          for (int ii=1;ii<=7;ii++) {echoinput << Tpar_control(n_Tpar,ii) << " ";} echoinput << Tpar_control(n_Tpar,15) << " # " << anystring << endl;
+          parname1(PPnt+1) += anystring;
+          PPnt += 1;
+        } //-- kpar  loop
       } //-- IgBlock!=0
 
-     if (IgEnvLink !=0) 
-      {
-       if (IgEnvLink != 1 && IgEnvLink != 2 && IgEnvLink != 3) { cout << "Error: Environmental links can only be 1, 2 or 3 - parameter " << ig << endl; exit(1); } 
-       if (IgEnvLinkVar <= 0 || IgEnvLinkVar > n_env_treat) { cout << "Error: Environmental variable outside range - parameter " << ig << endl; exit(1); } 
-       if (IgRWBlock <=0) { cout << "Error: There needs to a block for environment variables - parameter " << ig << endl; exit(1); }
-       anystring = "Env_link_"+parname1(ig);
+      if (IgEnvLink !=0) {
+        if (IgEnvLink != 1 && IgEnvLink != 2 && IgEnvLink != 3) { cout << "Error: Environmental links can only be 1, 2 or 3 - parameter " << ig << endl; exit(1); } 
+        if (IgEnvLinkVar <= 0 || IgEnvLinkVar > n_env_treat) { cout << "Error: Environmental variable outside range - parameter " << ig << endl; exit(1); } 
+        if (IgRWBlock <=0) { cout << "Error: There needs to a block for environment variables - parameter " << ig << endl; exit(1); }
+        anystring = "Env_link_"+parname1(ig);
 
-       echoinput << "Environmental link specifications" << endl;
-       for (int ienv_par=1;ienv_par<=N_env_par(IgEnvLinkVar);ienv_par++)
-        {
-         parname1(PPnt+1) = anystring+"_par_"+str(ienv_par);
-         PPnt += 1;
-         TtoIG(n_Tpar+ienv_par,1) = ig;
-         TtoIG(n_Tpar+ienv_par,2) = ig;
-         TtoIG(n_Tpar+ienv_par,3) = 0;
-         for (int ii=1;ii<=7;ii++) *(ad_comm::global_datafile) >> Tpar_control(n_Tpar+ienv_par,ii); *(ad_comm::global_datafile) >> Tpar_control(n_Tpar+ienv_par,15);
-         for (int ii=1;ii<=7;ii++) gmacs_ctl << Tpar_control(n_Tpar+ienv_par,ii) << " "; gmacs_ctl << Tpar_control(n_Tpar+ienv_par,15) << " # " << parname1(PPnt) << endl;
-         for (int ii=1;ii<=7;ii++) echoinput << Tpar_control(n_Tpar+ienv_par,ii) << " "; echoinput << Tpar_control(n_Tpar+ienv_par,15) << " # " << parname1(PPnt) << endl;
+        echoinput << "Environmental link specifications" << endl;
+        for (int ienv_par=1;ienv_par<=N_env_par(IgEnvLinkVar);ienv_par++){
+          parname1(PPnt+1) = anystring+"_par_"+str(ienv_par);
+          PPnt += 1;
+          TtoIG(n_Tpar+ienv_par,1) = ig;
+          TtoIG(n_Tpar+ienv_par,2) = ig;
+          TtoIG(n_Tpar+ienv_par,3) = 0;
+          for (int ii=1;ii<=7;ii++) *(ad_comm::global_datafile) >> Tpar_control(n_Tpar+ienv_par,ii); *(ad_comm::global_datafile) >> Tpar_control(n_Tpar+ienv_par,15);
+          for (int ii=1;ii<=7;ii++) gmacs_ctl << Tpar_control(n_Tpar+ienv_par,ii) << " "; gmacs_ctl << Tpar_control(n_Tpar+ienv_par,15) << " # " << parname1(PPnt) << endl;
+          for (int ii=1;ii<=7;ii++) echoinput << Tpar_control(n_Tpar+ienv_par,ii) << " "; echoinput << Tpar_control(n_Tpar+ienv_par,15) << " # " << parname1(PPnt) << endl;
         } //-- ienv_par
-       for (int kpar=1;kpar<=blocks(IgRWBlock);kpar++)
-       for (int iyr=blocklimits(IgRWBlock,kpar,1);iyr<=blocklimits(IgRWBlock,kpar,2);iyr++) 
-        {
-         ThetaPnt(ipnt3+iyr-syr+1,ig) = iyr*1000000.0+n_Tpar*10000+0+IgEnvLink*100+IgEnvLinkVar;
-         ThetaPnt(ipnt3+iyr-syr+1,nclass+7+ig) = n_Tpar+ig; 
-        }
-       n_Tpar += N_env_par(IgEnvLinkVar); 
-
+        for (int kpar=1;kpar<=blocks(IgRWBlock);kpar++){
+          for (int iyr=blocklimits(IgRWBlock,kpar,1);iyr<=blocklimits(IgRWBlock,kpar,2);iyr++) {
+            ThetaPnt(ipnt3+iyr-syr+1,ig) = iyr*1000000.0+n_Tpar*10000+0+IgEnvLink*100+IgEnvLinkVar;
+            ThetaPnt(ipnt3+iyr-syr+1,nclass+7+ig) = n_Tpar+ig; 
+          }
+        } //--kpar
+        n_Tpar += N_env_par(IgEnvLinkVar); 
       } //--IgEnvLink !=0
   
-     // Random walk
-     if (IgRW !=0) {
-      ECHOSTR2("Starting RW block for a theta parameter ",ig)
-      if (IgRW != 1 && IgRW != 2 && IgRW != 3 && IgRW != 11 && IgRW != 12 && IgRW != 13) { cout << "Error: RW block values can only be 1-3 or 11-13 - parameter " << ig << endl; exit(1); } 
-      n_devvars += 1;
-      ECHO(n_devvars)
-      devpoints(n_devvars,1) = 6; devpoints(n_devvars,2) = ig; devpoints(n_devvars,3) = n_deviations+1;
-      if (IgRWBlock <=0) { cout << "Error: There needs to a block for random walk - parameter " << ig <<   endl;  exit(1); }
-      if (IgRWBlock > nblocks) { cout << "Error: The block for selectivity parameter random walk is out of range - parameter " << ig <<  endl;  exit(1); }
-      ECHOSTR("setting ThetasPnt for RW for par ")
-      int iblkcntr = 0;
-      for (int kpar=1;kpar<=blocks(IgRWBlock);kpar++){
-       echoinput << "kpar: " << kpar << " blocks(IgRWBlock): " << blocks(IgRWBlock) << " IgRW: " << IgRW << endl;
-       for (int iyr=blocklimits(IgRWBlock,kpar,1);iyr<=blocklimits(IgRWBlock,kpar,2);iyr++){
-        ThetaPnt(ipnt3+iyr-syr+1,ig) = -10000*IgRWBlock-(n_deviations+iblkcntr+1);
-        ThetaPnt(ipnt3+iyr-syr+1,nclass+7+ig) = n_Tpar+ig;
-        ThetaPnt(ipnt3+iyr-syr+1,nclass+7) = IgRW;
-        iblkcntr++;
-        echoinput << ThetaPnt(ipnt3+iyr-syr+1,ig) << " " << ig << " " << ipnt3+iyr-syr+1 << " "  << IgRWBlock << " "
-                              << n_deviations << " " << iyr << " " << blocklimits(IgRWBlock,kpar,1) << endl;
-        }
-       }
-      for (int iblk=1;iblk<=blocks(IgRWBlock);iblk++)
-       n_deviations += (blocklimits(IgRWBlock,iblk,2)-blocklimits(IgRWBlock,iblk,1)+1);
-      devpoints(n_devvars,4) = n_deviations; 
-      devpoints(n_devvars,5) = IgRWBlock;
-      devpoints(n_devvars,6) = ig;
-      devpoints(n_devvars,7) = ig;
-      devpoints(n_devvars,8) = ig;
-      devpoints(n_devvars,9) = ig;
-      rdevpoints(n_devvars,1) =  SigmaRW;
-      ECHOSTR("##type(?) ipnt2  start(ndeviations)  end(ndeviations) IgRWBlock  ipar  sel/ret  sex  fleet")
-      ECHO(devpoints(n_devvars))                                                                                                    
+      // Random walk
+      if (IgRW !=0) {
+        ECHOSTR2("Starting RW block for a theta parameter ",ig)
+        if (IgRW != 1 && IgRW != 2 && IgRW != 3 && IgRW != 11 && IgRW != 12 && IgRW != 13) { cout << "Error: RW block values can only be 1-3 or 11-13 - parameter " << ig << endl; exit(1); } 
+        n_devvars += 1;
+        ECHO(n_devvars)
+        devpoints(n_devvars,1) = 6; 
+        devpoints(n_devvars,2) = ig; 
+        devpoints(n_devvars,3) = n_deviations+1;
+        if (IgRWBlock <=0) { cout << "Error: There needs to a block for random walk - parameter " << ig <<   endl;  exit(1); }
+        if (IgRWBlock > nblocks) { cout << "Error: The block for selectivity parameter random walk is out of range - parameter " << ig <<  endl;  exit(1); }
+        ECHOSTR("setting ThetasPnt for RW for par ")
+        int iblkcntr = 0;
+        for (int kpar=1;kpar<=blocks(IgRWBlock);kpar++){
+          echoinput << "kpar: " << kpar << " blocks(IgRWBlock): " << blocks(IgRWBlock) << " IgRW: " << IgRW << endl;
+          for (int iyr=blocklimits(IgRWBlock,kpar,1);iyr<=blocklimits(IgRWBlock,kpar,2);iyr++){
+            ThetaPnt(ipnt3+iyr-syr+1,ig) = -10000*IgRWBlock-(n_deviations+iblkcntr+1);
+            ThetaPnt(ipnt3+iyr-syr+1,nclass+7+ig) = n_Tpar+ig;
+            ThetaPnt(ipnt3+iyr-syr+1,nclass+7) = IgRW;
+            iblkcntr++;
+            echoinput << ThetaPnt(ipnt3+iyr-syr+1,ig) << " " << ig << " " << ipnt3+iyr-syr+1 << " "  << IgRWBlock << " " <<
+                         n_deviations << " " << iyr << " " << blocklimits(IgRWBlock,kpar,1) << endl;
+           } //--iyr
+        } //--kpar
+        for (int iblk=1;iblk<=blocks(IgRWBlock);iblk++)
+          n_deviations += (blocklimits(IgRWBlock,iblk,2)-blocklimits(IgRWBlock,iblk,1)+1);
+        devpoints(n_devvars,4) = n_deviations; 
+        devpoints(n_devvars,5) = IgRWBlock;
+        devpoints(n_devvars,6) = ig;
+        devpoints(n_devvars,7) = ig;
+        devpoints(n_devvars,8) = ig;
+        devpoints(n_devvars,9) = ig;
+        rdevpoints(n_devvars,1) =  SigmaRW;
+        ECHOSTR("##type(?) ipnt2  start(ndeviations)  end(ndeviations) IgRWBlock  ipar  sel/ret  sex  fleet")
+        ECHO(devpoints(n_devvars))                                                                                                    
       } //--IgRW !=0
-        
-     } //-- ig
+    } //-- ig
     ECHOSTR("after that env_links, RWs")
     //ECHO(n_deviations)
   }
  END_CALCS
 
-  imatrix iYrsThetaChanges(1,ntheta,syr,nyrRetro+numPrj+1);
+  ivector T_phz(1,n_Tpar);
+  imatrix iYrsThetaChanges(1,ntheta,syr,nyr+numPrj+1); //--20261218: was nyrRetro+numPrj+1
   int ntheta_use;
   ivector Theta_patterns(1,1000);
   ivector Theta_patterns2(1,1000);
@@ -2657,27 +2685,41 @@ DATA_SECTION
 
  LOC_CALCS
   {
+    for (int ipar=1;ipar<=n_Tpar;ipar++){
+      T_phz(ipar) = int(Tpar_control(ipar,7));
+      if (numPeels > 0 && T_block_start(ipar) > nyrRetro) T_phz(ipar) = -1;
+    }
+    cout << "Starting local calculations for theta changes" << endl;
     int inew;
     nTheta_patterns = 0;
     nThetaVaries.initialize();
     for (int ig=1;ig<=ntheta;ig++){
-     inew = 1;
-     int ipnt3 = (ig-1)*Nyears4;
-     ThetaPnt(ipnt3+1,nclass+6) = 1;
-     iYrsThetaChanges(ig,syr) = 1;
-     nTheta_patterns += 1; Theta_patterns(nTheta_patterns) = ipnt3+1;
-     for (int iyr=syr+1;iyr<=nyrRetro+numPrj+1;iyr++){
-      int OK = 1; int Match=-1;
-      for (int iyr2=syr;iyr2<iyr;iyr2++){
-       int OK2 = 0;
-       for (int ipar=1;ipar<=nclass;ipar++)
-        if (ThetaPnt(ipnt3+iyr-syr+1,ipar)!=ThetaPnt(ipnt3+iyr2-syr+1,ipar)) OK2 = 1;
-       if (OK2 == 0 && Match < 0) Match = iyr2;
-       if (OK2==0) OK = 0; 
-       }//--iyr2
-      if (OK==1) { inew += 1; ThetaPnt(ipnt3+iyr-syr+1,nclass+6) = inew; nTheta_patterns += 1; Theta_patterns(nTheta_patterns) = ipnt3+iyr-syr+1; }
-      if (OK==0) { ThetaPnt(ipnt3+iyr-syr+1,nclass+6) = ThetaPnt(ipnt3+Match-syr+1,nclass+6); }
-      iYrsThetaChanges(ig,iyr) = ThetaPnt(ipnt3+iyr-syr+1,nclass+6);
+      cout << "Processing theta ig = " << ig << endl;
+      inew = 1;
+      int ipnt3 = (ig-1)*Nyears4;
+      ThetaPnt(ipnt3+1,nclass+6) = 1;
+      iYrsThetaChanges(ig,syr) = 1;
+      nTheta_patterns += 1; Theta_patterns(nTheta_patterns) = ipnt3+1;
+      for (int iyr=syr+1;iyr<=nyr+numPrj+1;iyr++){ //--20261216: was nyrRetro+numPrj+1
+        int OK = 1; int Match=-1;
+        for (int iyr2=syr;iyr2<iyr;iyr2++){
+          int OK2 = 0;
+          for (int ipar=1;ipar<=nclass;ipar++){
+            if (ThetaPnt(ipnt3+iyr-syr+1,ipar)!=ThetaPnt(ipnt3+iyr2-syr+1,ipar)) OK2 = 1;
+          }
+          if (OK2 == 0 && Match < 0) Match = iyr2;
+          if (OK2==0) OK = 0; 
+        }//--iyr2
+        if (OK==1) { 
+          inew += 1;
+          ThetaPnt(ipnt3+iyr-syr+1,nclass+6) = inew; 
+          nTheta_patterns += 1; 
+          Theta_patterns(nTheta_patterns) = ipnt3+iyr-syr+1; 
+        }
+        if (OK==0) { 
+          ThetaPnt(ipnt3+iyr-syr+1,nclass+6) = ThetaPnt(ipnt3+Match-syr+1,nclass+6); 
+        }
+        iYrsThetaChanges(ig,iyr) = ThetaPnt(ipnt3+iyr-syr+1,nclass+6);
       }//--iyr
      nThetaVaries(ig) = inew;
     }//--ig
@@ -2694,6 +2736,8 @@ DATA_SECTION
     // Get initial parameters
     ntheta_use = 0;
     for (int ig=1;ig<=ntheta;ig++) ntheta_use +=  nThetaVaries(ig);
+    echoinput << "ntheta_use " << ntheta_use << endl;
+    ECHO(T_phz);
   }
  END_CALCS
 
@@ -2701,7 +2745,6 @@ DATA_SECTION
   vector T_ival(1,n_Tpar);
   vector T_lb(1,n_Tpar);
   vector T_ub(1,n_Tpar);
-  ivector T_phz(1,n_Tpar);
   ivector prior_Ttype(1,n_Tpar);
   vector prior_T_p1(1,n_Tpar);
   vector prior_T_p2(1,n_Tpar);
@@ -2727,7 +2770,6 @@ DATA_SECTION
       prior_T_p1(ipar)    = Tpar_control(ipar,5);
       prior_T_p2(ipar)    = Tpar_control(ipar,6);
      }
-    T_phz(ipar)         = int(Tpar_control(ipar,7));
     T_relative(ipar)    = int(Tpar_control(ipar,15));
     // If a uniform prior is specified then use the lb and ub rather than p1 and p2.
     if ( prior_Ttype(ipar) == UNIFORM_PRIOR )
@@ -2796,16 +2838,16 @@ DATA_SECTION
   int lw_dim2;
  LOC_CALCS
   lw_dim = nsex*nmature;
-  if ( lw_type == LW_MATRIX ) lw_dim = nsex*nmature * (nyrRetro+numPrj+1 - syr + 1);
+  if ( lw_type == LW_MATRIX ) lw_dim = nsex*nmature * (nyr+numPrj+1 - syr + 1);  //20261216: was nyrRetro+numPrj+1
   ECHO(lw_dim);
   lw_dim2 = nsex*nmature;
-  if ( lw_type == LW_MATRIX ) lw_dim2 = nsex*nmature * (nyrRetro+numPrj+1 - syr + 1);
+  if ( lw_type == LW_MATRIX ) lw_dim2 = nsex*nmature * (nyr+numPrj+1 - syr + 1);  //20261216: was nyrRetro+numPrj
   ECHO(lw_dim2);
  END_CALCS
   matrix lw_alfa(1,nsex,1,nmature);
   matrix lw_beta(1,nsex,1,nmature);
   matrix mean_wt_in(1,lw_dim,1,nclass);
-  4darray mean_wt(1,nsex,1,nmature,syr,nyrRetro+numPrj+1,1,nclass);         ///> Ultimate array for this
+  4darray mean_wt(1,nsex,1,nmature,syr,nyr+numPrj+1,1,nclass);   //--20261216: was nyrRetro+numPrj+1
 
  LOC_CALCS
   if (lw_type==LW_RELATIONSHIP)
@@ -2843,7 +2885,7 @@ DATA_SECTION
     case LW_RELATIONSHIP:
      for ( int h = 1; h <= nsex; h++ )
       for ( int m = 1; m <= nmature; m++)
-       for ( int i = syr; i <= nyrRetro+numPrj+1; i++ )
+       for ( int i = syr; i <= nyr+numPrj+1; i++ )  //--20261216: was nyrRetro+numPrj+1
         mean_wt(h,m,i) = lw_alfa(h,m) * pow(mid_points, lw_beta(h,m));
      break;
     // vector by sex
@@ -2853,7 +2895,7 @@ DATA_SECTION
       for ( int m = 1; m <= nmature; m++)
        {
         ctr++;
-        for ( int i = syr; i <= nyrRetro+numPrj+1; i++ )
+        for ( int i = syr; i <= nyr+numPrj+1; i++ )  //--20261216: was nyrRetro+numPrj+1
          for ( int l = 1; l <= nclass; l++ )  mean_wt(h,m,i,l) = mean_wt_in(ctr,l);
        } // --h and m
      break;
@@ -2863,7 +2905,7 @@ DATA_SECTION
      ctr = 0;
      for ( int h = 1; h <= nsex; h++ )
       for ( int m = 1; m <= nmature; m++)
-       for ( int i = syr; i <= nyrRetro+numPrj+1; i++ ){
+       for ( int i = syr; i <= nyr+numPrj+1; i++ ){  //--20261216: was nyrRetro+numPrj+1
         ctr++;
         for ( int l = 1; l <= nclass; l++ )
          mean_wt(h,m,i,l) = mean_wt_in(ctr,l);
@@ -3059,6 +3101,7 @@ DATA_SECTION
 
   matrix Gpar_control(1,1000,1,15);
   imatrix GtoIG(1,1000,1,4);
+  ivector G_block_start(1,1000);
   int PPstoreG;
   !! PPstoreG = PPnt;
  LOC_CALCS 
@@ -3066,6 +3109,7 @@ DATA_SECTION
     n_Gpar = 0;
     int n_Gpar2; int h; int iblock;
     GrowPnt.initialize();
+    G_block_start = syr;
     gmacs_ctl << endl;
     echoinput << endl;
     gmacs_ctl << "## General parameter specificiations " << endl;
@@ -3203,6 +3247,7 @@ DATA_SECTION
           for (int kpar=1;kpar<=blocks(IgBlock);kpar++) {
             iblock = kpar + 1;
             n_Gpar += 1;
+            G_block_start(n_Gpar) = int(blocklimits(IgBlock,kpar,1));
             GtoIG(n_Gpar,1) = ig;
             GtoIG(n_Gpar,2) = ipar;
             GtoIG(n_Gpar,3) = 0;
@@ -3331,9 +3376,9 @@ DATA_SECTION
     
  END_CALCS
 
-  imatrix iYrsIncChanges(1,nsex,syr,nyrRetro+numPrj);
-  imatrix iYrsMoltChanges(1,nsex,syr,nyrRetro+numPrj);
-  imatrix iYrsMatureChanges(1,nsex,syr,nyrRetro+numPrj);
+  imatrix iYrsIncChanges(1,nsex,syr,nyr+numPrj);     //20261216: was nyrRetro+numPrj
+  imatrix iYrsMoltChanges(1,nsex,syr,nyr+numPrj);    //20261216: was nyrRetro+numPrj
+  imatrix iYrsMatureChanges(1,nsex,syr,nyr+numPrj);  //20261216: was nyrRetro+numPrj
   ivector nSizeIncVaries(1,nsex);
   int maxSizeIncVaries;
   ivector nMoltVaries(1,nsex);
@@ -3352,7 +3397,7 @@ DATA_SECTION
     if (ig <=nsex) iYrsIncChanges(ig,syr) = 1;
     if (ig > nsex && ig <=2*nsex) iYrsMoltChanges(ig-nsex,syr) = 1;
     if (ig > 2*nsex && ig <=3*nsex) iYrsMatureChanges(ig-2*nsex,syr) = 1;
-    for (int iyr=syr+1;iyr<=nyrRetro+numPrj;iyr++){
+    for (int iyr=syr+1;iyr<=nyr+numPrj;iyr++){ //20261216: was nyrRetro+numPrj
       int OK = 1; int Match=-1;
       for (int iyr2=syr;iyr2<iyr;iyr2++){
         int OK2 = 0;
@@ -3392,6 +3437,7 @@ DATA_SECTION
     prior_G_p1(ipar)    = Gpar_control(ipar,5);
     prior_G_p2(ipar)    = Gpar_control(ipar,6);
     G_phz(ipar)         = int(Gpar_control(ipar,7));
+    if (numPeels > 0 && G_block_start(ipar) > nyrRetro) G_phz(ipar) = -1;
     G_relative(ipar)    = int(Gpar_control(ipar,15));
   
     // If a uniform prior is specified then use the lb and ub rather than p1 and p2.
@@ -3405,8 +3451,8 @@ DATA_SECTION
   // Special situation when growth, molt increment or maturity are pre-specified
  LOC_CALCS
   int OK; int IgBlock; 
-  ivector ipointer(syr,nyrRetro+numPrj+1);
-  ivector ipointer2(syr,nyrRetro+numPrj+1);
+  ivector ipointer(syr,nyr+numPrj+1); //--20261216: nyrRetro+numPrj+1
+  ivector ipointer2(syr,nyr+numPrj+1); //--20261216: was nyrRetro+numPrj+1
   for (int ig=1;ig<=3*nsex;ig++){
     cout << ig << endl;
     OK = 0;
@@ -3419,13 +3465,13 @@ DATA_SECTION
     cout << "Special " << ig << " " << OK << endl;
     if (OK==1){
       IgBlock = G_block(ig); inew = 1;
-      for (int iyr=syr;iyr<=nyrRetro+numPrj+1;iyr++) ipointer(iyr) = 1;
+      for (int iyr=syr;iyr<=nyr+numPrj+1;iyr++) ipointer(iyr) = 1; //--20261216: was nyrRetro+numPrj+1
       if (IgBlock > 0)
         for (int kpar=1;kpar<=blocks(IgBlock);kpar++)
           for (int iyr=blocklimits(IgBlock,kpar,1);iyr<=blocklimits(IgBlock,kpar,2);iyr++)
             ipointer(iyr) = kpar+1;
       ipointer2(syr) = 1;
-      for (int iyr=syr+1;iyr<=nyrRetro+numPrj+1;iyr++){
+      for (int iyr=syr+1;iyr<=nyr+numPrj+1;iyr++){  //--20261216: was nyrRetro+numPrj+1
         int OK2 = 1; int Match=-1;
         for (int iyr2=syr;iyr2<iyr;iyr2++){
           int OK3 = 0;
@@ -3440,13 +3486,13 @@ DATA_SECTION
       if (ig > nsex && ig <=2*nsex) nMoltVaries(ig-nsex) = inew;
       if (ig > 2*nsex && ig <=3*nsex) nMatureVaries(ig-2*nsex) = inew;
       if (ig <= nsex) 
-        for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
+        for (int iyr=syr;iyr<=nyr+numPrj;iyr++)  //--20261216: was nyrRetro+numPrj
           iYrsIncChanges(ig,iyr) = ipointer2(iyr);
       if (ig > nsex && ig <= 2*nsex) 
-        for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
+        for (int iyr=syr;iyr<=nyr+numPrj;iyr++) //--20261216: was nyrRetro+numPrj
           iYrsMoltChanges(ig=nsex,iyr) = ipointer2(iyr);
       if (ig > 2*nsex && ig <= 3*nsex) 
-        for (int iyr=syr;iyr<=nyrRetro+numPrj;iyr++)
+        for (int iyr=syr;iyr<=nyr+numPrj;iyr++) //--20261216: was nyrRetro+numPrj
           iYrsMatureChanges(ig-2*nsex,iyr) = ipointer2(iyr);
     } //-- OK
   } //-- ig
@@ -3730,7 +3776,28 @@ DATA_SECTION
   prior_M_p1    = column(M_pars,5);
   prior_M_p2    = column(M_pars,6);
   M_phz         = ivector(column(M_pars,7));
-  
+
+  if (numPeels > 0) {
+    int iMpar = 0;
+    for (int ig=1;ig<=nmature*nsex;ig++) {
+      if (M_mirror(ig) == 0) {
+        iMpar += 1 + M_size_breakpnts(ig);
+        if (M_type(ig) == 1) iMpar += 2*M_extra(ig);
+        if (M_block(ig) > 0) {
+          for (int iblock=1;iblock<=blocks(M_block(ig));iblock++) {
+            iMpar += 1;
+            if (blocklimits(M_block(ig),iblock,1) > nyrRetro) M_phz(iMpar) = -1;
+          }
+        }
+        if (M_env_link(ig) != 0) iMpar += N_env_par(M_env_var(ig));
+      }
+    }
+    if (iMpar != n_Mpar) {
+      cout << "Error: mortality parameter count mismatch while setting retrospective phases" << endl;
+      exit(1);
+    }
+  }
+
   for ( int k = 1; k <= n_Mpar; k++ )
    {
     // If a uniform prior is specified then use the lb and ub rather than p1 and p2.
@@ -3910,6 +3977,7 @@ DATA_SECTION
 
   matrix Spar_control(1,1000,1,15);
   imatrix StoIG(1,1000,1,4);
+  ivector S_block_start(1,1000);
   int PPstoreS;
   !! PPstoreS = PPnt;
  LOC_CALCS 
@@ -3917,6 +3985,7 @@ DATA_SECTION
     n_Spar = 0;
     int n_Spar2; int h; int iblock;
     SelPnt.initialize();
+    S_block_start = syr;
     echoinput << endl;
     gmacs_ctl << "## General parameter specificiations " << endl;
     gmacs_ctl << "##  Initial: Initial value for the parameter (must lie between lower and upper)" << endl;
@@ -3948,7 +4017,7 @@ DATA_SECTION
             if (nparSs(it,ipnt1) > 0) gmacs_ctl << "# Inputs for type*sex*fleet: " << seltypes(it) << " " << sexes(h) << " " << fleetname(k) << endl;
             if (nparSs(it,ipnt1) > 0) gmacs_ctl << "# MAIN PARS:  Initial  Lower_bound  Upper_bound Prior_type     Prior_1      Prior_2  Phase  Block Blk_fn  Env_L Env_vr     RW RW_Blk RW_Sigma" << endl;
             n_Spar2 = n_Spar;
-            for (int iyr=syr;iyr<=nyrRetro+numPrj+1;iyr++){
+            for (int iyr=syr;iyr<=nyr+numPrj+1;iyr++){  //--20261216: was nyrRetro+numPrj+1
               //--ipnt3 is index into sel/ret,sex,fleet,year
               SelPnt(ipnt3+iyr-syr+1,nclass+2) = it; //--sel/ret flag
               SelPnt(ipnt3+iyr-syr+1,nclass+3) = h;  //--sex
@@ -3983,7 +4052,7 @@ DATA_SECTION
             } else {
               gmacs_ctl << "# NO EXTRA PARS: Initial  Lower_bound  Upper_bound Prior_type      Prior_1     Prior_2  Phase    Reltve " << endl;
             }
-            for (int iyr=syr;iyr<=nyrRetro+numPrj+1;iyr++){
+            for (int iyr=syr;iyr<=nyr+numPrj+1;iyr++){  //--20261216: was nyrRetro+numPrj+1
               for (int ipar=1; ipar<=nparSs(it,ipnt1);ipar++)  { SelPnt(ipnt3+iyr-syr+1,ipar) = n_Spar2+ipar; SelPnt(ipnt3+iyr-syr+1,nclass+7+ipar) = n_Spar2+ipar; }
             }
             for (int ipar=1; ipar<=nparSs(it,ipnt1);ipar++){
@@ -4008,6 +4077,7 @@ DATA_SECTION
                 for (int kpar=1;kpar<=blocks(IgBlock);kpar++){
                   iblock = kpar + 1;
                   n_Spar += 1;
+                  S_block_start(n_Spar) = int(blocklimits(IgBlock,kpar,1));
                   StoIG(n_Spar,1) = ipnt2;
                   StoIG(n_Spar,2) = ipar;
                   StoIG(n_Spar,3) = 0;
@@ -4099,7 +4169,7 @@ DATA_SECTION
           } else {
             //--nparSs(it,(h-1)*nfleet+k) == 0
             int ipnt3 = (it-1)*nsex*nfleet*Nyears4+(h-1)*nfleet*Nyears4+(k-1)*Nyears4;
-            for (int iyr=syr;iyr<=nyrRetro+numPrj+1;iyr++){
+            for (int iyr=syr;iyr<=nyr+numPrj+1;iyr++){  //--20261216: was nyrRetro+numPrj+1
               SelPnt(ipnt3+iyr-syr+1,nclass+2) = it;
               SelPnt(ipnt3+iyr-syr+1,nclass+3) = h;
               SelPnt(ipnt3+iyr-syr+1,nclass+4) = k;
@@ -4114,7 +4184,7 @@ DATA_SECTION
   }
  END_CALCS
 
-  imatrix iYrsSelChanges(1,2*nsex*nfleet,syr,nyrRetro+numPrj+1);
+  imatrix iYrsSelChanges(1,2*nsex*nfleet,syr,nyr+numPrj+1); //--20261216: was nyrRetro+numPrj+1
   int nsel_use;
   ivector sel_patterns(1,1000);
   ivector sel_patterns2(1,1000);
@@ -4137,7 +4207,7 @@ DATA_SECTION
           SelPnt(ipnt3+1,nclass+6) = 1;
           iYrsSelChanges(ipnt2,syr) = 1;
           nsel_patterns += 1; sel_patterns(nsel_patterns) = ipnt3+1;
-          for (int iyr=syr+1;iyr<=nyrRetro+numPrj+1;iyr++){
+          for (int iyr=syr+1;iyr<=nyr+numPrj+1;iyr++){  //--20261216: was nyrRetro+numPrj+1
             int OK = 1; int Match=-1;
             for (int iyr2=syr;iyr2<iyr;iyr2++){
               int OK2 = 0;
@@ -4211,6 +4281,7 @@ DATA_SECTION
       prior_S_p2(ipar)    = Spar_control(ipar,6);
      }
     S_phz(ipar)         = int(Spar_control(ipar,7));
+    if (numPeels > 0 && S_block_start(ipar) > nyrRetro) S_phz(ipar) = -1;
     S_relative(ipar)    = int(Spar_control(ipar,15));
     // If a uniform prior is specified then use the lb and ub rather than p1 and p2.
     if ( prior_Stype(ipar) == UNIFORM_PRIOR )
@@ -4357,16 +4428,21 @@ DATA_SECTION
   imatrix qToSurv(1,n_qpar,1,4);//--map from q index to non-mirrored survey index (what are columns 2, 3, and 4 for? they're never set!)
   ivector qType(1,n_qpar);  //--"0" is block, "1" if environmental link
   ivector qPoint(1,n_qpar); //--TODO: this is used nowhere
+  ivector q_block_start(1,n_qpar);
  LOC_CALCS
   //--determine "map" from q index back to non-mirrored survey index
   int iq; iq = 0;
+  q_block_start = syr;
   for (int ii=1;ii<=nSurveys;ii++) {
     if (q_mirror(ii)==0){
       iq +=1; qToSurv(iq,1) = ii; qType(iq) = 0; qPoint(iq) = iq; //--was qPoint(ii) = iq; TODO: qPoint is not used anywhere!!
-      if (q_block(ii)>0) 
-        for (int j=1;j<=blocks(q_block(ii));j++) { iq += 1; qToSurv(iq,1) = ii; qType(iq) = 0; }
+      if (q_block(ii)>0)
+        for (int j=1;j<=blocks(q_block(ii));j++) {
+          iq += 1; qToSurv(iq,1) = ii; qType(iq) = 0;
+          q_block_start(iq) = int(blocklimits(q_block(ii),j,1));
+        }
       if (q_env_link(ii)!=0)
-        { iq += 1; qToSurv(iq,1) = ii; qType(iq) = 1; }
+        for (int j=1;j<=N_env_par(q_env_var(ii));j++) { iq += 1; qToSurv(iq,1) = ii; qType(iq) = 1; }
     }
   }//--ii loop
   ECHO(qToSurv);
@@ -4406,6 +4482,7 @@ DATA_SECTION
   q_phz         = ivector(column(q_pars,7));
 
   for ( int iq = 1; iq <= n_qpar; iq++ ){ //--loop over q parameter ids
+    if (numPeels > 0 && q_block_start(iq) > nyrRetro) q_phz(iq) = -1;
     // If a uniform prior is specified then use the lb and ub rather than p1 and p2.
     if ( prior_qtype(iq) == UNIFORM_PRIOR )
       { prior_q_p1(iq) = q_lb(iq); prior_q_p2(iq) = q_ub(iq); }
@@ -4506,7 +4583,8 @@ DATA_SECTION
       if (add_cv_RW_blk(ii) > nblocks) { cout << "Error: The block for random walk survey in out of range - survey: " << ii <<endl;  exit(1); }
       for (int iblk=1;iblk<=blocks(add_cv_RW_blk(ii));iblk++)
         n_deviations += (blocklimits(add_cv_RW_blk(ii),iblk,2)-blocklimits(add_cv_RW_blk(ii),iblk,1)+1);
-      devpoints(n_devvars,4) = n_deviations; devpoints(n_devvars,5) = add_cv_RW_blk(ii);
+      devpoints(n_devvars,4) = n_deviations; 
+      devpoints(n_devvars,5) = add_cv_RW_blk(ii);
       devpoints(n_devvars,6) = blocks(add_cv_RW_blk(ii));
       rdevpoints(n_devvars,1) = q_RW_sigma(ii);
     }
@@ -4517,16 +4595,21 @@ DATA_SECTION
  END_CALCS
   imatrix AddcvToSurv(1,n_addcv_par,1,4);
   ivector AddcvType(1,n_addcv_par);
+  ivector cv_block_start(1,n_addcv_par);
  LOC_CALCS
   int iaddcv; iaddcv = 0;
+  cv_block_start = syr;
   for (int ii=1;ii<=nSurveys;ii++)
    if (add_cv_mirror(ii)==0)
     {
       iaddcv +=1; AddcvToSurv(iaddcv,1) = ii; AddcvType(iaddcv) = 0;
-      if (add_cv_block(ii)>0) 
-      for (int j=1;j<=blocks(add_cv_block(ii));j++) { iaddcv += 1; AddcvToSurv(iaddcv,1) = ii; AddcvType(iaddcv) = 0; }
+      if (add_cv_block(ii)>0)
+      for (int j=1;j<=blocks(add_cv_block(ii));j++) {
+        iaddcv += 1; AddcvToSurv(iaddcv,1) = ii; AddcvType(iaddcv) = 0;
+        cv_block_start(iaddcv) = int(blocklimits(add_cv_block(ii),j,1));
+      }
       if (add_cv_env_link(ii)!=0)
-      { iaddcv += 1; AddcvToSurv(iaddcv,1) = ii; AddcvType(iaddcv) = 1; }
+      for (int j=1;j<=N_env_par(add_cv_env_var(ii));j++) { iaddcv += 1; AddcvToSurv(iaddcv,1) = ii; AddcvType(iaddcv) = 1; }
     }
   echoinput << "iaddcv (final) = " << iaddcv << endl;
  END_CALCS
@@ -4564,7 +4647,11 @@ DATA_SECTION
   !! prior_add_cv_p1   = column(add_cv_pars,5);
   !! prior_add_cv_p2   = column(add_cv_pars,6);
   !! cv_phz            = ivector(column(add_cv_pars,7));
+  !! for (int ipar=1;ipar<=n_addcv_par;ipar++)
+  !!   if (numPeels > 0 && cv_block_start(ipar) > nyrRetro) cv_phz(ipar) = -1;
   
+  !! // TODO: Review use of survey counter k instead of parameter index ipar
+  !! // when transforming additional-CV values and bounds and setting uniform priors.
   !! // code to transform the initial values and turn off additional variance
   !! echoinput << "starting 1" <<endl;
   !! int k = 0;
@@ -4600,6 +4687,8 @@ DATA_SECTION
   !! ECHOSTR(" * Fishing mortality controls");
   init_matrix f_controls(1,nfleet,1,12);
   ivector f_phz(1,nfleet);
+  ivector fbar_phz(1,nfleet);
+  ivector fdev_phz(1,nfleet);
   ivector foff_phz(1,nfleet);
   ivector foffdevs_phz(1,nfleet);
   vector init_fbar(1,nfleet);
@@ -5051,7 +5140,7 @@ DATA_SECTION
   ilike_matrix(4,1) = 1;   ilike_matrix(4,2) = 3;
   ilike_matrix(5,1) = 1;   ilike_matrix(5,2) = nsex;       //--tagging-related growth data
   ilike_matrix(6,1) = 1;   ilike_matrix(6,2) = nsex;       //--non-tagging growth data
-  ilike_matrix(7,1) = syr; ilike_matrix(7,2) = nyrRetro+1; //--mmo data
+  ilike_matrix(7,1) = syr; ilike_matrix(7,2) = nyrRetro+1; //--mmo data  //20261216: think this is ok
   ilike_matrix(8,1) = 1;   ilike_matrix(8,2) = nCatchDF;   //--extrapolated capture rates if doTCSAM02EffExp is TRUE
  END_CALCS
 
@@ -5108,52 +5197,55 @@ DATA_SECTION
   !! cout << "end of control section" << endl;
 
   // Deal with the devs and their phases
+  !! echoinput << "\n\nStarting to deal with the devs and their phases" << endl;
   int n_deviations_est;
   !! n_deviations_est = n_deviations;
   !! if (n_deviations_est==0) n_deviations_est = 1;
   vector deviations_ival(1,n_deviations_est);
   ivector deviations_phz(1,n_deviations_est);
-  !! if (n_deviations > 0)
-  !! {
-  !!  for (int i = 1; i<=n_deviations; i++)
-  !!   { deviations_ival(i) =0 ;  deviations_phz(i) = devParPhase; }
-  !!  int ndev_cnt;
-  !!  ndev_cnt = 0;
-  !!  cout << n_devvars <<endl;
-  !!  for (int is=1;is<=n_devvars;is++)
-  !!   {
-  !!    for (int iblk=1;iblk<=blocks(devpoints(is,5));iblk++)
-  !!     {
-  !!     for (int iyr=blocklimits(devpoints(is,5),iblk,1);iyr<=blocklimits(devpoints(is,5),iblk,2);iyr++)
-  !!       {
-  !!        ndev_cnt += 1;
-  !!        if (devpoints(n_devvars,1)==1) 
-  !!         {
-  !!          if (devpoints(is,7)==1) anystring = "Growth_increment_";
-  !!          if (devpoints(is,7)==1) anystring = "Molt_probability_";
-  !!          if (devpoints(is,7)==1) anystring = "Prob_mature_";
-  !!          devnames1(ndev_cnt) = anystring       +str(devpoints(is,2))+"_par_"+str(devpoints(is,6))+"_dev_for_year_"+str(iyr);
-  !!         }
-  !!        if (devpoints(n_devvars,1)==2) devnames1(ndev_cnt) = "M_"            +str(devpoints(is,2))+"_par_1"+"_dev_for_year_"+str(iyr);
-  !!        if (devpoints(n_devvars,1)==3) 
-  !!         { 
-  !!          anystring = seltypes(devpoints(is,7)) + "_" + sexes(devpoints(is,8)) + "_" + fleetname(devpoints(is,9));
-  !!          devnames1(ndev_cnt) = "Selectivity_"  +anystring+"_par_"+str(devpoints(is,6))+"_dev_for_year_"+str(iyr);
-  !!         }
-  !!        if (devpoints(n_devvars,1)==4) devnames1(ndev_cnt) = "q_survey_"     +str(devpoints(is,2))+"_par_1"+"_dev_for_year_"+str(iyr);
-  !!        if (devpoints(n_devvars,1)==5) devnames1(ndev_cnt) = "add_cv_survey_"+str(devpoints(is,2))+"_par_1"+"_dev_for_year_"+str(iyr);
-  !!        if (devpoints(n_devvars,1)==6) devnames1(ndev_cnt) = "theta_"+str(devpoints(is,2))+"_par"+"_dev_for_year_"+str(iyr);
-  !!       }
-  !!     }
-  !!   }
-  !! }
-  !!else // fake parameters
-  !! {
-  !!  deviations_ival(1) = 0;
-  !!  deviations_phz(1) = -1;
-  !!  devnames1(1) = "Dummy_dev_par";
+  ivector deviations_phz_retro(1,n_deviations_est);
+ LOCAL_CALCS
+  if (n_deviations > 0){
+    for (int i = 1; i<=n_deviations; i++)
+      { deviations_ival(i) =0 ;  deviations_phz(i) = devParPhase; }
+    int ndev_cnt;
+    ndev_cnt = 0;
+    cout << n_devvars <<endl;
+    for (int is=1;is<=n_devvars;is++) {
+      for (int iblk=1;iblk<=blocks(devpoints(is,5));iblk++) {
+        for (int iyr=blocklimits(devpoints(is,5),iblk,1);
+                    iyr<=blocklimits(devpoints(is,5),iblk,2);iyr++){
+          ndev_cnt += 1;
+          if (iyr<=(nyr-numPeels)){
+            deviations_phz_retro(ndev_cnt) = devParPhase;
+          } else {
+            deviations_phz_retro(ndev_cnt) = -1;
+          }
+          if (devpoints(n_devvars,1)==1) {
+            if (devpoints(is,7)==1) anystring = "Growth_increment_"; //--TODO: 2nd index 7 for next three lines: does this make sense?
+            if (devpoints(is,7)==1) anystring = "Molt_probability_";
+            if (devpoints(is,7)==1) anystring = "Prob_mature_";
+            devnames1(ndev_cnt) = anystring + str(devpoints(is,2))+"_par_"+str(devpoints(is,6))+"_dev_for_year_"+str(iyr);
+          }
+          if (devpoints(n_devvars,1)==2) devnames1(ndev_cnt) = "M_"            +str(devpoints(is,2))+"_par_1"+"_dev_for_year_"+str(iyr);
+          if (devpoints(n_devvars,1)==3) { 
+            anystring = seltypes(devpoints(is,7)) + "_" + sexes(devpoints(is,8)) + "_" + fleetname(devpoints(is,9));
+            devnames1(ndev_cnt) = "Selectivity_"  +anystring+"_par_"+str(devpoints(is,6))+"_dev_for_year_"+str(iyr);
+          }
+          if (devpoints(n_devvars,1)==4) devnames1(ndev_cnt) = "q_survey_"     +str(devpoints(is,2))+"_par_1"+"_dev_for_year_"+str(iyr);
+          if (devpoints(n_devvars,1)==5) devnames1(ndev_cnt) = "add_cv_survey_"+str(devpoints(is,2))+"_par_1"+"_dev_for_year_"+str(iyr);
+          if (devpoints(n_devvars,1)==6) devnames1(ndev_cnt) = "theta_"+str(devpoints(is,2))+"_par"+"_dev_for_year_"+str(iyr);
+          echoinput << devnames1(ndev_cnt) << " ndev_cnt: " << ndev_cnt << " iyr: " << iyr << " deviations_phz_retro(ndev_cnt): " << deviations_phz_retro(ndev_cnt) << endl;
+        }
+      }
+    }
+  } else {// fake parameters
+    deviations_ival(1) = 0;
+    deviations_phz(1) = -1;
+    devnames1(1) = "Dummy_dev_par";
   // seldevnames1
-  !! }
+  }
+ END_CALCS
 
 // ================================================================================================
 
@@ -5170,6 +5262,11 @@ DATA_SECTION
   int NSSBPar;
   int NfbarPar;
   int NB0Par;
+
+  //--20261218: rec dev and rec proportion phases adjusted for retretroactive run
+  ivector rdv_phz_retro(rdv_syr,rdv_eyr);
+  ivector rec_prop_phz_retro(rdv_syr,rdv_eyr);
+
  LOC_CALCS
   int Ipar;
   //--turn off parameters with phases >= maxEstPhs
@@ -5180,6 +5277,8 @@ DATA_SECTION
   for (Ipar=1;Ipar<=nfleet; Ipar++) if (f_phz(Ipar) > maxEstPhs) f_phz(Ipar) = -1;
   for (Ipar=1;Ipar<=nfleet; Ipar++) if (foff_phz(Ipar) > maxEstPhs)     foff_phz(Ipar)     = -1;
   for (Ipar=1;Ipar<=nfleet; Ipar++) if (foffdevs_phz(Ipar) > maxEstPhs) foffdevs_phz(Ipar) = -1;
+  fbar_phz = f_phz;
+  fdev_phz = f_phz;
   if (rdv_phz > maxEstPhs) rdv_phz = -1;
   if (rec_prop_phz > maxEstPhs) rec_prop_phz = -1;
   for (Ipar=1;Ipar<=nSizeComps; Ipar++) if (log_vn_phz(Ipar) > maxEstPhs) log_vn_phz(Ipar) = -1;
@@ -5191,8 +5290,8 @@ DATA_SECTION
   for (Ipar=1;Ipar<=n_Gpar; Ipar++) if (G_phz(Ipar) > 0) NVarPar += 1;
   for (Ipar=1;Ipar<=n_Mpar; Ipar++) if (M_phz(Ipar) > 0) NVarPar += 1;
   for (Ipar=1;Ipar<=n_Spar; Ipar++) if (S_phz(Ipar) > 0) NVarPar += 1;
-  for (Ipar=1;Ipar<=nfleet; Ipar++) if (f_phz(Ipar) > 0) NVarPar += 1;
-  for (Ipar=1;Ipar<=nfleet; Ipar++) if (f_phz(Ipar) > 0) NVarPar += nFparams(Ipar);
+  for (Ipar=1;Ipar<=nfleet; Ipar++) if (fbar_phz(Ipar) > 0) NVarPar += 1;
+  for (Ipar=1;Ipar<=nfleet; Ipar++) if (fdev_phz(Ipar) > 0) NVarPar += nFparams(Ipar);
   for (Ipar=1;Ipar<=nfleet; Ipar++) if (foff_phz(Ipar) > 0)     NVarPar += 1;
   for (Ipar=1;Ipar<=nfleet; Ipar++) if (foffdevs_phz(Ipar) > 0) NVarPar += nYparams(Ipar);
   if (rdv_phz > 0) NVarPar += (rdv_eyr-rdv_syr+1);
@@ -5205,6 +5304,15 @@ DATA_SECTION
   cout << "Number of estimated parameters: " << NVarPar << endl;
   NEstPars = NVarPar;
   
+  //--retroactive phases for rec devs
+  for (int yr=rdv_syr; yr<=rdv_eyr; yr++) {
+    rdv_phz_retro(yr) = (yr<=nyrRetro ? rdv_phz : -1);
+  }
+  //--retroactive phases for rec proportion devs
+  for (int yr=rdv_syr; yr<=rdv_eyr; yr++) {
+    rec_prop_phz_retro(yr) = (yr<=nyrRetro ? rec_prop_phz : -1);
+  }
+
   NRefPars = NVarPar;
   if (outRefPts==YES) NVarPar += (6 + 3*nfleet);
   NRecPar = NVarPar+1;
@@ -5482,10 +5590,11 @@ PARAMETER_SECTION
   !!ECHO(S_pars_est);
 
   // Fishing mortality rate parameters
-  !! ECHO(f_phz);
-  init_bounded_number_vector log_fbar(1,nfleet,fbar_lb,fbar_ub,f_phz);       ///> Male mean fishing mortality.
+  !! ECHO(fbar_phz);
+  init_bounded_number_vector log_fbar(1,nfleet,fbar_lb,fbar_ub,fbar_phz);       ///> Male mean fishing mortality.
   !! ECHO(log_fbar);
-  init_bounded_vector_vector log_fdev(1,nfleet,1,nFparams,fdev_lb,fdev_ub,f_phz);   ///> Male f devs
+  !! ECHO(fdev_phz);
+  init_bounded_vector_vector log_fdev(1,nfleet,1,nFparams,fdev_lb,fdev_ub,fdev_phz);   ///> Male f devs
   !! ECHO(nFparams);
   !! for (int I=1;I<=nfleet;I++) { ECHO(log_fdev(I)); }
   !! ECHO(foff_phz);
@@ -5498,12 +5607,16 @@ PARAMETER_SECTION
 
   // Recruitment deviation parameters
   !! ECHO(rdv_syr); ECHO(rdv_eyr);
-   init_bounded_vector rec_dev_est(rdv_syr,rdv_eyr,-12.0,12.0,rdv_phz);       ///> recruitment deviations
+  //--20261218: TODO need to change rdv_phz to vector of phases for each year: rdv_phz_retro(rdv_syr,rdv_eyr) = yr<=nyrRetro ? rdv_phz : -1
+  //--20261218: TODO need to add sum to zero penalty for recruitment deviations
+  init_bounded_number_vector rec_dev_est(rdv_syr,rdv_eyr,-12.0,12.0,rdv_phz_retro);       ///> recruitment deviations 20261218: changed from init_bounded_dev_vector
   !! ECHO(rec_dev_est);
-  vector rec_dev(syr,nyrRetro);
-  init_bounded_dev_vector logit_rec_prop_est(rdv_syr,rdv_eyr,-100,100,rec_prop_phz); ///> recruitment proportions deviations
+  vector rec_dev(syr,nyr);  //--20261216: was nyrRetro
+  //--20261218: TODO need to change rec_prop_phz to vector of phases for each year: rec_prop_phz_retro(rdv_syr,rdv_eyr) = yr<=nyrRetro ? rec_prop_phz : -1
+  //--20261218: TODO need to add sum to zero penalty for recruitment proportions deviations
+  init_bounded_number_vector logit_rec_prop_est(rdv_syr,rdv_eyr,-100,100,rec_prop_phz_retro); ///> recruitment proportions deviations 20261218: changed from init_bounded_dev_vector
   !! ECHO(logit_rec_prop_est);
-  vector logit_rec_prop(syr,nyrRetro);
+  vector logit_rec_prop(syr,nyr);  //--20261216: was nyrRetro
 
   // Effective sample size parameter for multinomial
   !! ECHO(nSizeComps)
@@ -5526,7 +5639,10 @@ PARAMETER_SECTION
   !! ECHO(log_add_cv);
 
   // deviation parameters
-  init_bounded_number_vector par_devs(1,n_deviations_est,-12.0,12.0,deviations_phz);
+  !! for (int i=1; i<=n_deviations_est; i++) {
+  !!   deviations_phz_retro(i) = (i<=nyrRetro ? deviations_phz(i) : -1);
+  !! }
+  init_bounded_number_vector par_devs(1,n_deviations_est,-12.0,12.0,deviations_phz_retro);
   !! ECHO(par_devs);
 
 
@@ -5827,7 +5943,7 @@ PRELIMINARY_CALCS_SECTION
       {
        rands.fill_randn(rng_jtr);
        randu.fill_randn(rng_jtr);
-       log_fdev(ipar,jpar) = GenJitter(doJittering,usePinForJittering,(fdev_ub(ipar)+fdev_lb(ipar))/2.0,fdev_lb(ipar),fdev_ub(ipar),f_phz(ipar),sdJitter,rands,randu,log_fdev(ipar,jpar));
+       log_fdev(ipar,jpar) = GenJitter(doJittering,usePinForJittering,(fdev_ub(ipar)+fdev_lb(ipar))/2.0,fdev_lb(ipar),fdev_ub(ipar),fdev_phz(ipar),sdJitter,rands,randu,log_fdev(ipar,jpar));
       }
     for (int ipar=1;ipar<=nfleet;ipar++)
      {
@@ -6001,10 +6117,10 @@ PROCEDURE_SECTION
     for (ii=1;ii<=n_Gpar; ii++) if (G_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = G_pars_est(ii); }
     for (ii=1;ii<=n_Mpar; ii++) if (M_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = M_pars_est(ii); }
     for (ii=1;ii<=n_Spar; ii++) if (S_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = S_pars_est(ii); }
-    for (ii=1;ii<=nfleet; ii++) if (f_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = log_fbar(ii); }
+    for (ii=1;ii<=nfleet; ii++) if (fbar_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = log_fbar(ii); }
     for (ii=1;ii<=nfleet; ii++) {
        for (jj=1;jj<=nFparams(ii);jj++) 
-         if (f_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = log_fdev(ii,jj); }
+         if (fdev_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = log_fdev(ii,jj); }
     }
     for (ii=1;ii<=nfleet; ii++) if (foff_phz(ii) > 0) {Ipnt +=1; ParsOut(Ipnt) = log_foff(ii); }
     for (ii=1;ii<=nfleet; ii++) {
@@ -6146,10 +6262,11 @@ FUNCTION initialize_model_parameters
   logRini   = T_pars_est(Jpnt+1);
   logRbar   = T_pars_est(Jpnt+2);
   Ipnt = Jpnt+2;
+ if (verbose>3) cout<<"--setting logRbar"<<endl;
   logRbar = timevarparV2(6,Ipnt, nyrRetro+numPrj+1,  T_relative(Ipnt),T_block(Ipnt), T_block_fn(Ipnt),T_env_link(Ipnt), T_env_var(Ipnt), 
                                  T_RW(Ipnt), T_RW_blk(Ipnt), ntheta_use, TtoIG, T_pars_est); 
   if (verbose>3){
-    cout<<"--setting logRbar"<<endl;
+    cout<<"--set logRbar"<<endl;
     cout<<"Ipnt: "<<Ipnt<<endl;
     cout<<"T_relative: "<<T_relative(Ipnt)<<"  T_block: "<<T_block(Ipnt)<<"  T_block_fn: "<<T_block_fn(Ipnt)<<endl;
     cout<<"T_env_link: "<<T_env_link(Ipnt)<<"  T_env_var: "<<T_env_var(Ipnt)<<"  T_RW: "<<T_RW(Ipnt)<<"  T_RW_blk: "<<T_RW_blk(Ipnt)<<endl;
@@ -6173,6 +6290,7 @@ FUNCTION initialize_model_parameters
   Jpnt = Jpnt + 2;
 
   // Set rec_deviations
+   if (verbose >= 3) echoinput<<"--starting to set rec_dev()"<<endl;
   rec_dev.initialize();
   logit_rec_prop.initialize();
   for ( int i = rdv_syr; i <= rdv_eyr; i++)
@@ -6180,9 +6298,10 @@ FUNCTION initialize_model_parameters
     rec_dev(i) = rec_dev_est(i);
     logit_rec_prop(i) = logit_rec_prop_est(i);
    }
-   if (verbose >= 3) cout<<"--finished setting rec_dev()"<<endl;
+   if (verbose >= 3) echoinput<<"--finished setting rec_dev()"<<endl;
 
   // Estimate initial numbers as absolute
+  if (verbose >= 3) echoinput<<"--starting to set initial numbers"<<endl;
   logN0.initialize();
   if ( bInitializeUnfished == FREEPARS )
    {
@@ -6241,117 +6360,111 @@ FUNCTION initialize_model_parameters
        }
     }//--ZEROPOP
 
-  if (verbose >= 3) cout<<"--finished setting initial devs()"<<endl;
+  if (verbose >= 3) echoinput<<"--finished setting initial numbers"<<endl;
  
   // Get Growth && Molting parameters
+  if (verbose >= 3) echoinput<<"--starting to set growth and molting parameters"<<endl;
   dvar_vector G_pars(1,nclass+1);
-  for ( int h = 1; h <= nsex; h++ )
-   for ( int igrow = 1; igrow<=nSizeIncVaries(h); igrow++)
-    {
-     int OK; int irow; int irefrow; int iyr;
-     OK = 0; irow = 0;
-     for (int ivec=1;ivec<=nyrRetro+numPrj-syr+1;ivec++)
-      if (GrowPnt((h-1)*Nyears4+ivec,nclass+4)==igrow && OK==0) { OK=1; irow=(h-1)*Nyears4+ivec; }
-     iyr = GrowPnt(irow,nclass+3);
-     if (igrow==1) irefrow = irow;
-     
-     // Extract parameters 
-     int ParNo; int RefParNo;int jpnt; int ienv_par2;
-     G_pars.initialize();
-     for (int ipar=1;ipar<=nclass+1;ipar++)
-      if (GrowPnt(irow,ipar) != 0)
-       {
-        if (GrowPnt(irow,ipar) >0 && GrowPnt(irow,ipar) < 10000)
-         {
-          ParNo = GrowPnt(irow,ipar);
-          RefParNo = GrowPnt(irefrow,nclass+5+ipar);
-          if (igrow==1) G_pars(ipar) = G_pars_est(ParNo);
-          if (igrow>0 && G_relative(ParNo)==0) G_pars(ipar) = G_pars_est(ParNo);
-          if (igrow>0 && G_relative(ParNo)==1) G_pars(ipar) = G_pars_est(RefParNo)*exp(G_pars_est(ParNo));
-         }
-        else
-         {
-          if (GrowPnt(irow,ipar) > 0)
-           {
+  for ( int h = 1; h <= nsex; h++ ) { // loop counter: h
+    for ( int igrow = 1; igrow<=nSizeIncVaries(h); igrow++) { // loop counter: igrow
+      int OK; int irow; int irefrow; int iyr;
+      OK = 0; irow = 0;
+      for (int ivec=1;ivec<=nyrRetro+numPrj-syr+1;ivec++) { // loop counter: ivec
+        if (GrowPnt((h-1)*Nyears4+ivec,nclass+4)==igrow && OK==0) {
+          OK=1;
+          irow=(h-1)*Nyears4+ivec;
+        }
+      }
+      iyr = GrowPnt(irow,nclass+3);
+      if (igrow==1) irefrow = irow;
+
+      // Extract parameters
+      int ParNo; int RefParNo;int jpnt; int ienv_par2;
+      G_pars.initialize();
+      for (int ipar=1;ipar<=nclass+1;ipar++) { // loop counter: ipar
+        if (GrowPnt(irow,ipar) != 0) {
+          if (GrowPnt(irow,ipar) >0 && GrowPnt(irow,ipar) < 10000) {
+            ParNo = GrowPnt(irow,ipar);
             RefParNo = GrowPnt(irefrow,nclass+5+ipar);
-            int EnvLinkVar = GrowPnt(irow,ipar) - int(GrowPnt(irow,ipar)/100.0)*100;
-            int EnvLink = int(GrowPnt(irow,ipar)/100) - int(GrowPnt(irow,ipar)/10000)*100;
-            int ParNo = int(GrowPnt(irow,ipar)/10000) - int(GrowPnt(irow,ipar)/1000000)*100;
-             // Now compute the adjustment
-            envpar = 0;
-            jpnt = ParNo;
-	    for (int ienv_par=1;ienv_par<=Env_link_nums(EnvLinkVar);ienv_par++)
-	     for (int jenv_par=1; jenv_par<=int(Env_specs(EnvLinkVar,ienv_par,2));jenv_par++)
-	      {
-	       ienv_par2 = int(Env_specs(EnvLinkVar,ienv_par,5));
-	       envpar += G_pars_est(jpnt)*pow(Env_vars_used(iyr,ienv_par2),float(jenv_par));
-	       jpnt += 1;
-	      }
-	    if (EnvLink==1) G_pars(ipar) = G_pars_est(RefParNo) + envpar;
-	    if (EnvLink==2) G_pars(ipar) = G_pars_est(RefParNo) * envpar;
-	    if (EnvLink==3) G_pars(ipar) = G_pars_est(RefParNo) * exp(envpar);
-           }
-          else
-           {
-            int GrowPnt2 = -1*GrowPnt(irow,nclass+5+ipar);
-            int Devpar = GrowPnt2  - int(GrowPnt2/100.0)*100;
-            G_pars(ipar) = G_pars_est(RefParNo)*exp(par_devs(Devpar)); 
-           }
-         }
-       
-       } //-- ipar
-     
-     if (bUseGrowthIncrementModel2(h)==LINEAR_GROWTHMODEL)
-      {
-       alpha(h,igrow)   = G_pars(1);
-       beta(h,igrow)    = G_pars(2);
-       gscale(h,igrow)  = G_pars(3);
-      }
-     if (bUseGrowthIncrementModel2(h)==PWRLAW_GROWTHMODEL)
-      {
-       alpha(h,igrow)   = G_pars(1);
-       beta(h,igrow)    = G_pars(2);
-       gscale(h,igrow)  = exp(G_pars(3));
-      }
-     if (bUseGrowthIncrementModel2(h)==PWRLAW_GROWTHMODELALT)
-      {
-       alpha0(h,igrow)  = G_pars(1);
-       alpha(h,igrow)   = G_pars(2);
-       beta0(h,igrow)   = G_pars(3);
-       beta(h,igrow)    = G_pars(4);
-       gscale(h,igrow)  = G_pars(5);
-      }
-     if (bUseGrowthIncrementModel2(h)==INDIVIDUAL_GROWTHMODEL1 || bUseGrowthIncrementModel2(h)==INDIVIDUAL_GROWTHMODEL2)
-      {
-       for (int l=1; l<=nclass;l++) molt_increment(h,igrow,l) = G_pars(l);
-       gscale(h,igrow) = G_pars(nclass+1);
+            if (igrow==1) G_pars(ipar) = G_pars_est(ParNo);
+            if (igrow>0 && G_relative(ParNo)==0) G_pars(ipar) = G_pars_est(ParNo);
+            if (igrow>0 && G_relative(ParNo)==1) G_pars(ipar) = G_pars_est(RefParNo)*exp(G_pars_est(ParNo));
+          } else {
+            if (GrowPnt(irow,ipar) > 0) {
+              RefParNo = GrowPnt(irefrow,nclass+5+ipar);
+              int EnvLinkVar = GrowPnt(irow,ipar) - int(GrowPnt(irow,ipar)/100.0)*100;
+              int EnvLink = int(GrowPnt(irow,ipar)/100) - int(GrowPnt(irow,ipar)/10000)*100;
+              int ParNo = int(GrowPnt(irow,ipar)/10000) - int(GrowPnt(irow,ipar)/1000000)*100;
+              // Now compute the adjustment
+              envpar = 0;
+              jpnt = ParNo;
+              for (int ienv_par=1;ienv_par<=Env_link_nums(EnvLinkVar);ienv_par++) { // loop counter: ienv_par
+                for (int jenv_par=1; jenv_par<=int(Env_specs(EnvLinkVar,ienv_par,2));jenv_par++) { // loop counter: jenv_par
+                  ienv_par2 = int(Env_specs(EnvLinkVar,ienv_par,5));
+                  envpar += G_pars_est(jpnt)*pow(Env_vars_used(iyr,ienv_par2),float(jenv_par));
+                  jpnt += 1;
+                }
+              }
+              if (EnvLink==1) G_pars(ipar) = G_pars_est(RefParNo) + envpar;
+              if (EnvLink==2) G_pars(ipar) = G_pars_est(RefParNo) * envpar;
+              if (EnvLink==3) G_pars(ipar) = G_pars_est(RefParNo) * exp(envpar);
+            } else {
+              int GrowPnt2 = -1*GrowPnt(irow,nclass+5+ipar);
+              int Devpar = GrowPnt2  - int(GrowPnt2/100.0)*100;
+              G_pars(ipar) = G_pars_est(RefParNo)*exp(par_devs(Devpar));
+            }
+          }
+        } //-- ipar
       }
 
-     // Kappa varies
-     if (bUseCustomGrowthMatrix2(h)==GROWTH_VARYK)
-      {
-       Linf(h,igrow)       = G_pars(1);
-       Kappa(h,igrow)      = G_pars(2);
-       SigmaKappa(h,igrow) = G_pars(3);
+      if (bUseGrowthIncrementModel2(h)==LINEAR_GROWTHMODEL) {
+        alpha(h,igrow)   = G_pars(1);
+        beta(h,igrow)    = G_pars(2);
+        gscale(h,igrow)  = G_pars(3);
       }
-     // Linf varies
-     if (bUseCustomGrowthMatrix2(h)==GROWTH_VARYLINF)
-      {
-       Linf(h,igrow)       = G_pars(1);
-       Kappa(h,igrow)      = G_pars(2);
-       SigmaLinf(h,igrow)  = G_pars(3);
+      if (bUseGrowthIncrementModel2(h)==PWRLAW_GROWTHMODEL) {
+        alpha(h,igrow)   = G_pars(1);
+        beta(h,igrow)    = G_pars(2);
+        gscale(h,igrow)  = exp(G_pars(3));
       }
-     // Linf and Kappa varies
-     if (bUseCustomGrowthMatrix2(h)==GROWTH_VARYKLINF)
-      {
-       Linf(h,igrow)       = G_pars(1);
-       Kappa(h,igrow)      = G_pars(2);
-       SigmaLinf(h,igrow)  = G_pars(3);
-       SigmaKappa(h,igrow) = G_pars(4);
+      if (bUseGrowthIncrementModel2(h)==PWRLAW_GROWTHMODELALT) {
+        alpha0(h,igrow)  = G_pars(1);
+        alpha(h,igrow)   = G_pars(2);
+        beta0(h,igrow)   = G_pars(3);
+        beta(h,igrow)    = G_pars(4);
+        gscale(h,igrow)  = G_pars(5);
       }
-    } //-- h & igrow
- if (verbose >= 3) cout<<"--finished setting growth pars"<<endl;
+      if (bUseGrowthIncrementModel2(h)==INDIVIDUAL_GROWTHMODEL1 || bUseGrowthIncrementModel2(h)==INDIVIDUAL_GROWTHMODEL2) {
+        for (int l=1; l<=nclass;l++) { // loop counter: l
+          molt_increment(h,igrow,l) = G_pars(l);
+        }
+        gscale(h,igrow) = G_pars(nclass+1);
+      }
+
+      // Kappa varies
+      if (bUseCustomGrowthMatrix2(h)==GROWTH_VARYK) {
+        Linf(h,igrow)       = G_pars(1);
+        Kappa(h,igrow)      = G_pars(2);
+        SigmaKappa(h,igrow) = G_pars(3);
+      }
+      // Linf varies
+      if (bUseCustomGrowthMatrix2(h)==GROWTH_VARYLINF) {
+        Linf(h,igrow)       = G_pars(1);
+        Kappa(h,igrow)      = G_pars(2);
+        SigmaLinf(h,igrow)  = G_pars(3);
+      }
+      // Linf and Kappa varies
+      if (bUseCustomGrowthMatrix2(h)==GROWTH_VARYKLINF) {
+        Linf(h,igrow)       = G_pars(1);
+        Kappa(h,igrow)      = G_pars(2);
+        SigmaLinf(h,igrow)  = G_pars(3);
+        SigmaKappa(h,igrow) = G_pars(4);
+      }
+    }
+  } //-- h & igrow
+  if (verbose >= 3) echoinput<<"--finished setting growth pars"<<endl;
  
+  if (verbose >= 3) echoinput<<"--starting molt probability pars"<<endl;
   for (int h = 1; h <= nsex; h++) { // loop counter: h
     if (bUseCustomMoltProbability2(h) != FIXED_PROB_MOLT) {
       for (int igrow=1; igrow<=nMoltVaries(h); igrow++) { // loop counter: igrow
@@ -6417,9 +6530,10 @@ FUNCTION initialize_model_parameters
       } // for igrow
     }
   } // for h
-  if (verbose >= 3) cout<<"--finished setting molt pars"<<endl;
+  if (verbose >= 3) echoinput<<"--finished setting molt pars"<<endl;
       
     // Extract probability of maturing   
+  if (verbose >= 3) echoinput<<"--starting to set mature probability pars"<<endl;
     int icnt = 0;
     for ( int h = 1; h <= nsex; h++ ){
       if (bUseCustomMatureProbability2(h) != FIXED_PROB_MATURE){
@@ -7402,8 +7516,8 @@ FUNCTION calc_selectivities
    *
    * In the event that there is effort data and catch data, then it's possible to estimate a catchability coefficient and predict the catch for the period of missing catch/discard data.  Best option for this would be to use F = q*E, where q = F/E.  Then in the objective function, minimize the variance in the estimates of q, and use the mean q to predict catch. Or minimize the first difference and assume a random walk in q.
    *
-   * @param log_fbar are the mean fishing mortality of males parameters with dimension (1,nfleet,f_phz)
-   * @param log_fdev are the male fdevs parameters with dimension (1,nfleet,1,nFparams,f_phz)
+   * @param log_fbar are the mean fishing mortality of males parameters with dimension (1,nfleet,fbar_phz)
+   * @param log_fdev are the male fdevs parameters with dimension (1,nfleet,1,nFparams,fdev_phz)
    * @param log_foff are the offset to the male fishing mortality parameters with dimension (1,nfleet,foff_phz)
    * @param log_fdov are the female fdev offset parameters with dimension (1,nfleet,1,nYparams,foffdevs_phz)
    * @param dmr is the discard mortality rate
@@ -11281,8 +11395,8 @@ FUNCTION calc_prior_densities
     }
 
   // No priors on fbar and foff
-  for (int i=1; i<=nfleet; i++) if (f_phz(i) > 0        && f_phz(i) <= current_phase())        iprior += 1;
-  for (int i=1; i<=nfleet; i++) if (f_phz(i) > 0        && f_phz(i) <= current_phase())        iprior += nFparams(i);
+  for (int i=1; i<=nfleet; i++) if (fbar_phz(i) > 0     && fbar_phz(i) <= current_phase())     iprior += 1;
+  for (int i=1; i<=nfleet; i++) if (fdev_phz(i) > 0     && fdev_phz(i) <= current_phase())     iprior += nFparams(i);
   for (int i=1; i<=nfleet; i++) if (foff_phz(i) > 0     && foff_phz(i) <= current_phase())     iprior += 1;
   for (int i=1; i<=nfleet; i++) if (foffdevs_phz(i) > 0 && foffdevs_phz(i) <= current_phase()) iprior += nYparams(i);
 
@@ -11533,11 +11647,12 @@ FUNCTION recruitment_likelihood
         //nloglike(4,1) = dnorm(res_recruit, sigR);                  ///> Stock-recruitment relationship (not used)
       break;
     }
-  if ( active(logit_rec_prop_est) )                                  ///> Sex-ratio devs
+  //20261218: now always calculating recruitment sex ratio devs likelihood
+  //if ( active(logit_rec_prop_est) )                                  ///> Sex-ratio devs
    nloglike(4,3) = dnorm(logit_rec_prop_est, 2.0);
-   if ( verbose >= 3 ) ECHO(logit_rec_prop_est)
-   if ( verbose >= 3 ) ECHO(nloglike(4,3))
-   if ( verbose >= 3 ) ECHOSTR("Ok after recruitment likelihood ...")
+  if ( verbose >= 3 ) ECHO(logit_rec_prop_est)
+  if ( verbose >= 3 ) ECHO(nloglike(4,3))
+  if ( verbose >= 3 ) ECHOSTR("Ok after recruitment likelihood ...")
 
 // --------------------------------------------------------------------------------------------------
 // Label 405: growth_likelihood
@@ -11730,7 +11845,9 @@ FUNCTION calc_objective_function
 
   // 6) Smoothness penalty on recruitment devs.
   if (verbose >= 3) cout<<"starting penalties on rec_devs"<<endl;
-  if ( active(rec_dev_est) ) nlogPenalty(6) = dnorm(first_difference(rec_dev), 1.0);
+  //--20261218: now always calculating rec dev penalty (rec_dev_est is now a init_bounded_number_vector)
+  // if ( active(rec_dev_est) ) nlogPenalty(6) = dnorm(first_difference(rec_dev), 1.0);
+  nlogPenalty(6) = dnorm(first_difference(rec_dev), 1.0);
   if (verbose >= 3) cout<<"finished penalties on rec_devs"<<endl;
 
   // 7) Penalty on sex ratio
@@ -14359,10 +14476,10 @@ FUNCTION writeRepPar
     Npar +=1;
     anystring = "Log_fbar_"+fleetname(Ipar);
     ParFile1 << log_fbar(Ipar) << " \t# " << Npar << "\t" << anystring << "\t";
-    if ((f_phz(Ipar) < 0) || (f_phz(Ipar) > current_phase())) {
+    if ((fbar_phz(Ipar) < 0) || (fbar_phz(Ipar) > current_phase())) {
       ParFile1 << "(not_estd)" << endl;
     }
-    if (f_phz(Ipar) > 0 && f_phz(Ipar) <= current_phase()) { 
+    if (fbar_phz(Ipar) > 0 && fbar_phz(Ipar) <= current_phase()) { 
       NparEst +=1; CheckBounds(log_fbar(Ipar),-1000.0,1000.0);  
       ParFile1 << NparEst << "  "  << priorDensity(NparEst) << endl;
     }
@@ -14380,10 +14497,10 @@ FUNCTION writeRepPar
               Npar +=1;
               anystring = "Log_fdev_"+fleetname(Ipar)+"_year_"+str(iy)+"_season_"+str(j);
               ParFile1 << log_fdev(Ipar,Jpar) << " \t# " << Npar << "\t" << anystring << "\t";
-              if ((f_phz(Ipar) < 0) || (f_phz(Ipar) > current_phase())) {
+              if ((fdev_phz(Ipar) < 0) || (fdev_phz(Ipar) > current_phase())) {
                 ParFile1 << "(not_estd)" << endl;
               }
-              if (f_phz(Ipar) > 0 && f_phz(Ipar) <= current_phase()) { 
+              if (fdev_phz(Ipar) > 0 && fdev_phz(Ipar) <= current_phase()) { 
                 NparEst +=1; CheckBounds(log_fdev(Ipar,Jpar),-1000.0,1000.0);  
                 ParFile1 << NparEst << "  "  << priorDensity(NparEst) << endl;
               }
@@ -14409,10 +14526,10 @@ FUNCTION writeRepPar
             Npar +=1;
             anystring = "Log_fdev_"+fleetname(Ipar)+"_year_"+str(iy)+"_season_"+str(j);
             ParFile1 << log_fdev(Ipar,Jpar) << " \t# " << Npar << "\t" << anystring << "\t";
-            if ((f_phz(Ipar) < 0) || (f_phz(Ipar) > current_phase())) {
+            if ((fdev_phz(Ipar) < 0) || (fdev_phz(Ipar) > current_phase())) {
               ParFile1 << "(not_estd)" << endl;
             }
-            if (f_phz(Ipar) > 0 && f_phz(Ipar) <= current_phase()) { 
+            if (fdev_phz(Ipar) > 0 && fdev_phz(Ipar) <= current_phase()) { 
               NparEst +=1; CheckBounds(log_fdev(Ipar,Jpar),-1000.0,1000.0);  
               ParFile1 << NparEst << "  "  << priorDensity(NparEst) << endl;
             }
@@ -15017,14 +15134,14 @@ FUNCTION CreateOutput
   for (Ipar=1;Ipar<=nfleet;Ipar++){
     Npar +=1;
     anystring = "Log_fbar_"+fleetname(Ipar);
-    OutFile1 << Npar << " " << anystring << ": " << log_fbar(Ipar) << " " << f_phz(Ipar) << " ";
-    RepFile1 << Npar << " " << anystring << "  " << log_fbar(Ipar) << " " << f_phz(Ipar) << " ";
+    OutFile1 << Npar << " " << anystring << ": " << log_fbar(Ipar) << " " << fbar_phz(Ipar) << " ";
+    RepFile1 << Npar << " " << anystring << "  " << log_fbar(Ipar) << " " << fbar_phz(Ipar) << " ";
     ParFile1 << log_fbar(Ipar) << " \t# " << Npar << "\t" << anystring << "\t";
-    if ((f_phz(Ipar) < 0) || (f_phz(Ipar) > current_phase())) {
+    if ((fbar_phz(Ipar) < 0) || (fbar_phz(Ipar) > current_phase())) {
       RepFile1 << "NA NA NA NA NA NA NA ";// << endl;
       ParFile1 << "(not_estd)" << endl;
     }
-    if (f_phz(Ipar) > 0 && f_phz(Ipar) <= current_phase()) { 
+    if (fbar_phz(Ipar) > 0 && fbar_phz(Ipar) <= current_phase()) { 
       NparEst +=1; CheckBounds(log_fbar(Ipar),-1000.0,1000.0);  
       OutFile1 << priorDensity(NparEst) << " "<< gradientOut(NparEst) << " " <<ParsOut.sd(NparEst) << " " << NparEst; 
       RepFile1 << priorDensity(NparEst) << " "<< gradientOut(NparEst) << " " <<ParsOut.sd(NparEst) << " " << NparEst; 
@@ -15047,14 +15164,14 @@ FUNCTION CreateOutput
               Jpar +=1;
               Npar +=1;
               anystring = "Log_fdev_"+fleetname(Ipar)+"_year_"+str(iy)+"_season_"+str(j);
-              OutFile1 << Npar << " " << anystring << ": " << log_fdev(Ipar,Jpar) << " " << f_phz(Ipar) << " ";
-              RepFile1 << Npar << " " << anystring << "  " << log_fdev(Ipar,Jpar) << " " << f_phz(Ipar) << " ";
+              OutFile1 << Npar << " " << anystring << ": " << log_fdev(Ipar,Jpar) << " " << fdev_phz(Ipar) << " ";
+              RepFile1 << Npar << " " << anystring << "  " << log_fdev(Ipar,Jpar) << " " << fdev_phz(Ipar) << " ";
               ParFile1 << log_fdev(Ipar,Jpar) << " \t# " << Npar << "\t" << anystring << "\t";
-              if ((f_phz(Ipar) < 0) || (f_phz(Ipar) > current_phase())) {
+              if ((fdev_phz(Ipar) < 0) || (fdev_phz(Ipar) > current_phase())) {
                 RepFile1 << "NA NA NA NA NA NA NA ";// << endl;
                 ParFile1 << "(not_estd)" << endl;
               }
-              if (f_phz(Ipar) > 0 && f_phz(Ipar) <= current_phase()) { 
+              if (fdev_phz(Ipar) > 0 && fdev_phz(Ipar) <= current_phase()) { 
                 NparEst +=1; CheckBounds(log_fdev(Ipar,Jpar),-1000.0,1000.0);  
                 OutFile1 << priorDensity(NparEst) << " " << gradientOut(NparEst) << " " <<ParsOut.sd(NparEst) << " " << NparEst; 
                 RepFile1 << priorDensity(NparEst) << " " << gradientOut(NparEst) << " " <<ParsOut.sd(NparEst) << " " << NparEst; 
@@ -15086,14 +15203,14 @@ FUNCTION CreateOutput
             Jpar +=1;
             Npar +=1;
             anystring = "Log_fdev_"+fleetname(Ipar)+"_year_"+str(iy)+"_season_"+str(j);
-            OutFile1 << Npar << " " << anystring << ": " << log_fdev(Ipar,Jpar) << " " << f_phz(Ipar) << " ";
-            RepFile1 << Npar << " " << anystring << "  " << log_fdev(Ipar,Jpar) << " " << f_phz(Ipar) << " ";
+            OutFile1 << Npar << " " << anystring << ": " << log_fdev(Ipar,Jpar) << " " << fdev_phz(Ipar) << " ";
+            RepFile1 << Npar << " " << anystring << "  " << log_fdev(Ipar,Jpar) << " " << fdev_phz(Ipar) << " ";
             ParFile1 << log_fdev(Ipar,Jpar) << " \t# " << Npar << "\t" << anystring << "\t";
-            if ((f_phz(Ipar) < 0) || (f_phz(Ipar) > current_phase())) {
+            if ((fdev_phz(Ipar) < 0) || (fdev_phz(Ipar) > current_phase())) {
               RepFile1 << "NA NA NA NA NA NA NA ";// << endl;
               ParFile1 << "(not_estd)" << endl;
             }
-            if (f_phz(Ipar) > 0 && f_phz(Ipar) <= current_phase()) { 
+            if (fdev_phz(Ipar) > 0 && fdev_phz(Ipar) <= current_phase()) { 
               NparEst +=1; CheckBounds(log_fdev(Ipar,Jpar),-1000.0,1000.0);  
               OutFile1 << priorDensity(NparEst) << " " << gradientOut(NparEst) << " " <<ParsOut.sd(NparEst) << " " << NparEst; 
               RepFile1 << priorDensity(NparEst) << " " << gradientOut(NparEst) << " " <<ParsOut.sd(NparEst) << " " << NparEst; 
