@@ -114,12 +114,12 @@ components expressing the (mis)fits to the input data, priors on parameters, and
 
 Most penalties are assigned in the `nlogPenalty` vector, which has 13 components: 
 
-  *  1: A penalty on `log_fdev` (male+combined; female) to ensure the fishing mortality devs sum to zero
+  *  1: A penalty on `log_fdev_est` (male+combined; female) to ensure the fishing mortality devs sum to zero
   
-            dvariable s     = mean(log_fdev(k));
+            dvariable s     = mean(log_fdev_est(k));
             nlogPenalty(1) += Penalty_fdevs(k,1)*s*s;
             if (nsex > 1){
-              dvariable r     = mean(log_fdov(k));
+              dvariable r     = mean(log_fdov_est(k));
               nlogPenalty(1) += Penalty_fdevs(k,2)*r*r;
             }
             

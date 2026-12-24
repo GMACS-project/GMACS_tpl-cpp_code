@@ -20,16 +20,16 @@ parameters <- tibble::tribble(
   "G_pars_est", "init_bounded_number_vector", "1:n_Gpar", "G_phz",
   "M_pars_est", "init_bounded_number_vector", "1:n_Mpar", "M_phz",
   "S_pars_est", "init_bounded_number_vector", "1:n_Spar", "S_phz",
-  "log_fbar", "init_bounded_number_vector", "1:nfleet", "fbar_phz",
-  "log_fdev", "init_bounded_vector_vector", "1:nfleet; 1:nFparams(fleet)", "fdev_phz",
-  "log_foff", "init_bounded_number_vector", "1:nfleet", "foff_phz",
-  "log_fdov", "init_bounded_vector_vector", "1:nfleet; 1:nYparams(fleet)", "foffdevs_phz",
+  "log_fbar_est", "init_bounded_number_vector", "1:nfleet", "fbar_phz",
+  "log_fdev_est", "init_bounded_vector_vector", "1:nfleet; 1:nFparams(fleet)", "fdev_phz",
+  "log_foff_est", "init_bounded_number_vector", "1:nfleet", "foff_phz",
+  "log_fdov_est", "init_bounded_vector_vector", "1:nfleet; 1:nYparams(fleet)", "foffdevs_phz",
   "rec_dev_est", "init_bounded_number_vector", "rdv_syr:rdv_eyr", "rdv_phz_retro",
   "logit_rec_prop_est", "init_bounded_number_vector", "rdv_syr:rdv_eyr", "rec_prop_phz_retro",
-  "log_vn", "init_bounded_number_vector", "1:nSizeComps", "log_vn_phz",
-  "survey_q", "init_bounded_number_vector", "1:n_qpar", "q_phz",
-  "log_add_cv", "init_bounded_number_vector", "1:n_addcv_par", "cv_phz",
-  "par_devs", "init_bounded_number_vector", "1:n_deviations_est", "deviations_phz_retro"
+  "log_vn_est", "init_bounded_number_vector", "1:nSizeComps", "log_vn_phz",
+  "q_est", "init_bounded_number_vector", "1:n_qpar", "q_phz",
+  "log_add_cv_est", "init_bounded_number_vector", "1:n_addcv_par", "cv_phz",
+  "par_devs_est", "init_bounded_number_vector", "1:n_deviations_est", "par_devs_phz"
 )
 
 kableExtra::kbl(parameters, align = "llll") |>

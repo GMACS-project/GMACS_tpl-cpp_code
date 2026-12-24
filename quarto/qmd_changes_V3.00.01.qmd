@@ -39,7 +39,7 @@ execute:
   init_bounded_number_vector log_add_cv(1,n_addcv_par,log_add_cv_lb,log_add_cv_ub,cv_phz);
 
   ##-- deviation parameters
-  init_bounded_number_vector par_devs(1,n_deviations_est,-12.0,12.0,deviations_phz);
+  init_bounded_number_vector par_devs(1,n_deviations_est,-12.0,12.0,par_devs_phz);
 
 ```
 

@@ -37,7 +37,7 @@ The following code blocks turn off parameters with phases $\ge$ `TurnOffPhase` a
   for (Ipar=1;Ipar<=nSizeComps; Ipar++)       if (log_vn_phz(Ipar) > 0) NVarPar += 1;
   for (Ipar=1;Ipar<=n_qpar; Ipar++)           if (q_phz(Ipar) > 0) NVarPar += 1;
   for (Ipar=1;Ipar<=n_addcv_par; Ipar++)      if (cv_phz(Ipar) > 0) NVarPar += 1;
-  for (Ipar=1;Ipar<=n_deviations_est; Ipar++) if (deviations_phz(Ipar) > 0) NVarPar += 1;
+  for (Ipar=1;Ipar<=n_deviations_est; Ipar++) if (par_devs_phz(Ipar) > 0) NVarPar += 1;
   
   cout << "Number of estimated parameters: " << NVarPar << endl;
   NEstPars = NVarPar; #<4>

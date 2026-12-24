@@ -1,5 +1,5 @@
 //--20261006 WTS : changed HCRpars to hcr_pars for compatibility with gmacsbase.TPL v3.00.01 2026-10-15.
-
+//--20261224 WTS : Added SumTo0_penalties in OutFile3
 FUNCTION MyOutput
   int nnnn;
  
@@ -11,7 +11,8 @@ FUNCTION MyOutput
   OutFile3 << "Recruitment_penalities" << endl << nloglike(4) << endl;
   OutFile3 << "Tagging_data" << endl << nloglike(5) << endl;
   OutFile3 << "Initial_size-structure" << endl << TempSS << endl;
-  OutFile3 << "Other_penalties" << endl << elem_prod(nlogPenalty,Penalty_emphasis) << endl;
+  OutFile3 << "Other_penalties" << endl << elem_prod(nlogPenalty(1,13),Penalty_emphasis) << endl;
+  OutFile3 << "SumTo0_penalties" << endl << 1000*nlogPenalty(14,16) << endl;
   OutFile3 << "Total" << endl << objfun << endl;
   OutFile3 << endl;
 

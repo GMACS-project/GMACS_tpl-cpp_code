@@ -34,7 +34,7 @@ This section documents the C++ functions defined in the `gmacsbase.TPL` file whi
 
 ### `calc_fishing_mortality`
 **Brief**: Calculate fishing mortality rates for each fleet.  
-**Details**: For each fleet estimate scaler log_fbar and deviates (f_devs). This function calculates the fishing mortality rate including deaths due to discards. Where xi is the discard mortality rate.
+**Details**: For each fleet estimate scaler log_fbar_est and deviates (f_devs). This function calculates the fishing mortality rate including deaths due to discards. Where xi is the discard mortality rate.
 
 ### `calc_natural_mortality`
 **Brief**: Calculate natural mortality array.  
